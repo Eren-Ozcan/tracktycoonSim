@@ -1,0 +1,16 @@
+{
+    "name": "TrackTycoon.Gameplay",
+    "rootNamespace": "TrackTycoon.Gameplay",
+    "references": [
+        "TrackTycoon.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
