@@ -1,0 +1,25 @@
+{
+    "name": "TrackTycoon.Tests.EditMode",
+    "rootNamespace": "TrackTycoon.Tests",
+    "references": [
+        "TrackTycoon.Core",
+        "TrackTycoon.Gameplay",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
