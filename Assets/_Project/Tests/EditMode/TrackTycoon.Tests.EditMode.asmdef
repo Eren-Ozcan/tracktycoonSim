@@ -4,6 +4,7 @@
     "references": [
         "TrackTycoon.Core",
         "TrackTycoon.Gameplay",
+        "TrackTycoon.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
