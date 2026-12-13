@@ -1,0 +1,64 @@
+# Track Tycoon Simulator: Decision log
+
+`docs/PIPELINE.md` is the plan. This file records the decisions the pipeline asks for. A decision that is
+replaced is not deleted; it is marked "superseded" and its number is not reused.
+
+### D-001 (2026-12-23) Engine and project setup. Status: accepted
+- Context: PIPELINE.md fixes the engine as Unity with C#. The machine has Unity 6000.3.25f1 installed with
+  Windows build support.
+- Decision: Unity 6000.3.25f1, Universal Render Pipeline (template `com.unity.template.urp-blank`),
+  the Input System package for input, the Unity Test Framework for EditMode tests. The project is not
+  linked to Unity Cloud.
+- Consequences: the Built-in Render Pipeline is not used. Moving to Unity 6.7 or later is a deliberate
+  upgrade step, not something that happens on open.
+
+### D-002 (2026-12-23) Assembly layout. Status: accepted
+- Context: game rules (money, track connection, satisfaction) must be scene-independent C# with tests, and
+  only one authority may change game state.
+- Decision: `TrackTycoon.Core` has `noEngineReferences` set, so rule code cannot touch `UnityEngine` at
+  all. `TrackTycoon.Gameplay` holds MonoBehaviours and ScriptableObjects and references Core.
+  `TrackTycoon.Player` references Core and the Input System. `TrackTycoon.Tests.EditMode` references Core
+  and Gameplay. `TrackTycoon.Tests.PlayMode` references Player and the Input System test fixture; it was
+  added in Step 0 to check walking and looking in the real scene with simulated input.
+- Consequences: rules run in EditMode tests without a scene. Unity types such as `Vector3` are not
+  available in Core; grid coordinates use plain integer structs. The mouse-look PlayMode test needs a
+  locked cursor, so it is skipped in batch mode and runs only in an Editor with a focused Game view.
+
+### D-003 (2026-12-23) Networking library for co-op. Status: accepted (to be proven in Step 6; not installed)
+- Context: co-op for up to 4 players, the room creator is the authority, single player is a one-player
+  room from the same code, friends join through Steam. Compared on 2026-12-23 from current documentation:
+  Netcode for GameObjects, FishNet, Mirror, Photon Fusion 2, PurrNet.
+- Decision: Netcode for GameObjects 2.14.x. Package registry, checked 2026-12-23: 2.14.0
+  (2026-11-10) requires Unity 6000.0 or later; 3.x requires Unity 6000.7 and is not usable on 6000.3.
+  Single player uses `SinglePlayerTransport` with `StartHost()`. Clients ask the host through server RPCs;
+  the host owns money, day phase, track and customers. Local testing uses Multiplayer Play Mode.
+- Runner-up: PurrNet (MIT), which ships its own Steam transport and a local transport for single player,
+  but is a much smaller project maintained by few people.
+- Risk: Netcode for GameObjects has no official Steam transport. The Steam transports live in Unity's
+  community contributions repository with no support guarantee, and it was not verified that they work
+  with 2.14.0 on Unity 6000.3.
+- Consequences: Step 6 starts by proving host, invite and join over Steam between two accounts on two
+  computers. If the community transport fails, stop and ask the user again before switching to PurrNet.
+  No networking package is installed before Step 6.
+  Until Step 6, gameplay code keeps state changes behind one authority class and thin request methods, so
+  the library can still be swapped.
+- Not chosen: FishNet (its offline transport is a paid Pro feature), Mirror (no stated support for Unity
+  6000.3 in its README), Photon Fusion 2 (online play depends on Photon Cloud with CCU-based pricing).
+
+### D-004 (2026-12-23) Track grid and piece sizes. Status: accepted
+- Context: the size has to suit both carrying pieces by hand (Step 3) and AI karts passing each other
+  (Step 2), and the final models (Step 9) are built to it.
+- Decision: 4 m cells with a 3.6 m wide road, enough for two karts about 1.2 m wide. Straight and start
+  line 1 cell, long straight 2 cells, left and right corner 2x2 cells (centre line radius 6 m), wide corner
+  3x3 cells (radius 10 m) with its innermost cell left free. The values are in `TrackGrid` and
+  `TrackPieceShape`; they are geometry shared by every piece, not balance numbers.
+- Consequences: changing the cell size means rebuilding meshes, prefabs and every saved track.
+
+### D-005 (2026-12-23) Pieces have no fixed direction. Status: accepted
+- Context: with one-way pieces a player could fit a piece "backwards" and not see why it does not join.
+- Decision: any end joins any other end. The start line alone sets the driving direction. Every piece still
+  has an entry, an exit and a centre line, and the lap says which pieces are driven in reverse.
+- Consequences: a left corner is a right corner turned around; both stay in the list because PIPELINE.md
+  names both. One wide corner covers left and right.
+- A valid track is one closed lap that uses every placed piece, with exactly one start line. Open ends,
+  overlaps, separate pieces and missing or extra start lines are reported separately.
