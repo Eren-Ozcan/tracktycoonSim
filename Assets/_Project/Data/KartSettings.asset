@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c06bbfadf957f32439f2c1353434a24a, type: 3}
+  m_Name: KartSettings
+  m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.Karts.KartSettings
+  specs:
+    Length: 1.8
+    Width: 1.2
+    TopSpeed: 11
+    ReverseSpeed: 2.5
+    Acceleration: 4
+    Braking: 8
+    Grip: 9
+    MaxCurvature: 0.35
+  handling:
+    SuspensionTravel: 0.12
+    SuspensionDamping: 12
+    SteerRate: 5
+    TurnResponse: 15
+    RollingResistance: 1.5
+  driver:
+    CorneringAcceleration: 5
+    PlannedBraking: 5
+    SlowestPace: 0.75
+    LookAhead: 1.8
+    LookAheadPerSpeed: 0.3
+    FollowGap: 1
+    LaneOffset: 0.85
+    LaneChangeSpeed: 1.5
+    PassStartGap: 4
+    PassMinStraight: 10
+    YieldPace: 0.5
+    StuckSeconds: 1.5
+    ReverseSeconds: 1.2
+    ReverseAttempts: 2
+    OffRoadSeconds: 5
+    IdleSeconds: 12
