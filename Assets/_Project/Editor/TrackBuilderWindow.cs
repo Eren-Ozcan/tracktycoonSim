@@ -1,5 +1,6 @@
 using System.Linq;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Track;
 using UnityEditor;
 using UnityEngine;
@@ -40,6 +41,10 @@ namespace TrackTycoon.EditorTools
             }
 
             DrawStatus(layout.Validate());
+            if (layout.GetComponent<KartFleet>() == null && GUILayout.Button("Add AI karts"))
+            {
+                TrackBuilding.AddKarts(layout);
+            }
 
             EditorGUILayout.LabelField("Add to the open end", EditorStyles.boldLabel);
             AddButton("Start line", TrackPieceType.StartLine, selected);

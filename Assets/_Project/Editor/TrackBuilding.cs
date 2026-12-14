@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Track;
 using UnityEditor;
 using UnityEngine;
@@ -10,11 +11,23 @@ namespace TrackTycoon.EditorTools
     /// <summary>The editing steps behind the Track Builder window. Every step can be undone.</summary>
     public static class TrackBuilding
     {
+        public const string KartPrefabPath = "Assets/_Project/Prefabs/Karts/Kart.prefab";
+
+        /// <summary>A new empty track with AI karts, which start driving in Play mode once the lap is closed.</summary>
         public static TrackLayout CreateLayout()
         {
             var layoutObject = new GameObject("Track");
             Undo.RegisterCreatedObjectUndo(layoutObject, "Create track");
-            return layoutObject.AddComponent<TrackLayout>();
+            var layout = layoutObject.AddComponent<TrackLayout>();
+            AddKarts(layout);
+            return layout;
+        }
+
+        public static void AddKarts(TrackLayout layout)
+        {
+            var serialized = new SerializedObject(Undo.AddComponent<KartFleet>(layout.gameObject));
+            serialized.FindProperty("kartPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Kart>(KartPrefabPath);
+            serialized.ApplyModifiedProperties();
         }
 
         /// <summary>
