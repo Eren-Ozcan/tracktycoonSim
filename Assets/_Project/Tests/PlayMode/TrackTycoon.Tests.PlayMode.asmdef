@@ -2,6 +2,8 @@
     "name": "TrackTycoon.Tests.PlayMode",
     "rootNamespace": "TrackTycoon.Tests",
     "references": [
+        "TrackTycoon.Core",
+        "TrackTycoon.Gameplay",
         "TrackTycoon.Player",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework",
