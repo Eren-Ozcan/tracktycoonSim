@@ -90,6 +90,9 @@ namespace TrackTycoon.Core.Track
 
         public bool IsCorner => turnSign != 0;
 
+        /// <summary>1 / radius going from entry to exit: positive turns right, negative left, 0 is straight.</summary>
+        public float Curvature => IsCorner ? turnSign / radius : 0f;
+
         public static TrackPieceShape Of(TrackPieceType type)
         {
             return Shapes.TryGetValue(type, out TrackPieceShape shape)
