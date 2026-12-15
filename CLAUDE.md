@@ -51,12 +51,15 @@ Never edit VISION.md without the user's approval; update this summary in the sam
 - `Assets/_Project/Data`: denge ve fiyat ScriptableObject varlıkları.
 - `Assets/_Project/Core/Track`: ızgara, parça şekilleri, `TrackValidator` (tek kapalı tur denetimi). Ölçüler `TrackGrid` içinde.
 - `Assets/_Project/Gameplay/Track`: `TrackPiece` (yeri kendi yerel transform'undan okunur), `TrackLayout` (parçaların üst nesnesi).
+- `Assets/_Project/Core/Karts`: yarış yolu, hız planı, sürücü (`KartDriver`) ve yol verme kuralları (`TrafficDirector`).
+- `Assets/_Project/Gameplay/Karts`: `Kart` (fizik), `KartFleet` (yapay zekâ kartların tek yetkilisi, pist nesnesinin üstünde), `KartSettings`.
 - `Assets/_Project/Editor`: `TrackTycoon.Editor`. Menü "Track Tycoon": Track Builder penceresi ve gri kutu parça üretici.
 - `Assets/_Project/Prefabs/Track`: parça prefab'ları; `Visual` ve `Collision` ayrı çocuklar. Mesh'ler `Art/Greybox` altında.
 - `Assets/_Project/Scenes/Lot.unity`: gri kutu arsa; build ayarlarındaki tek sahne.
 - `Assets/_Project/Scenes/TrackSample.unity`: altı parça tipinin hepsini kullanan örnek kapalı pist.
+- `Assets/_Project/Scenes/KartTracks.unity`: beş test pisti, her birinde beş yapay zekâ kart.
 - `Assets/_Project/Tests/EditMode`: `TrackTycoon.Tests.EditMode`, NUnit testleri (kurallar).
-- `Assets/_Project/Tests/PlayMode`: `TrackTycoon.Tests.PlayMode`, sahnede sahte girdiyle oyuncu testleri.
+- `Assets/_Project/Tests/PlayMode`: `TrackTycoon.Tests.PlayMode`, sahnede sahte girdiyle oyuncu testleri ve gerçek fizikle kart testleri (hızlandırılmış zaman, toplam yaklaşık 5 dk).
 - Ağ kütüphanesi: `docs/DECISIONS.md` D-003. Adım 6'ya kadar kurulmaz.
 
 ## Komutlar

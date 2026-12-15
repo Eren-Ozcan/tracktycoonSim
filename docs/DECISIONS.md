@@ -62,3 +62,17 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
   names both. One wide corner covers left and right.
 - A valid track is one closed lap that uses every placed piece, with exactly one start line. Open ends,
   overlaps, separate pieces and missing or extra start lines are reported separately.
+
+### D-006 (2026-12-24) How AI karts drive, pass and recover. Status: accepted
+- Context: PIPELINE.md Step 2. The user chose passing on straights only, and "drive back first, then be put
+  back on the road" for stuck karts.
+- Racing line: the centre lines of the lap, not a wider racing line. It is built once when the track opens,
+  together with a planned speed for every point that brakes in time for each corner.
+- Karts are real rigidbodies steered by the same pedal and wheel input a player will give later.
+- Traffic: karts queue. On a straight a faster kart passes on the left while the slower one moves right and
+  eases off. A pass that is not finished when the straight ends goes to the kart that is ahead. A pass needs
+  about 15 m of straight road, so tracks with only short straights see no passing.
+- Recovery: a kart that cannot move reverses, up to two times. After that, or after 5 s off the road or 12 s
+  without progress, it is put on the nearest free stretch at or behind its place, never ahead.
+- `KartFleet` is the only class that places, drives and rescues AI karts, which keeps it ready for co-op.
+- All numbers are in `Assets/_Project/Data/KartSettings.asset`.
