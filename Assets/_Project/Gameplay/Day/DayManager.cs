@@ -1,9 +1,11 @@
 using System;
 using System.Linq;
 using TrackTycoon.Core.Building;
+using TrackTycoon.Core.Business;
 using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay.Building;
+using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Karts;
 using UnityEngine;
 
@@ -14,7 +16,7 @@ namespace TrackTycoon.Gameplay.Day
     /// session and calls the truck. Players only send requests.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(BuildSite), typeof(KartFleet))]
+    [RequireComponent(typeof(BuildSite), typeof(KartFleet), typeof(LotBusiness))]
     public sealed class DayManager : MonoBehaviour
     {
         [SerializeField] DaySettings settings;
@@ -24,6 +26,7 @@ namespace TrackTycoon.Gameplay.Day
         DayCycle cycle;
         BuildSite site;
         KartFleet fleet;
+        LotBusiness business;
 
         public event Action PhaseChanged;
 
@@ -33,19 +36,27 @@ namespace TrackTycoon.Gameplay.Day
         public int OrderedCount => cycle.OrderedCount;
         public int TruckCapacity => settings.Tuning.TruckCapacity;
         public BuildSite Site => site;
+        public LotBusiness Business => business;
 
         void Awake()
         {
             cycle = new DayCycle(settings.Tuning);
             site = GetComponent<BuildSite>();
             fleet = GetComponent<KartFleet>();
+            business = GetComponent<LotBusiness>();
         }
 
         void Update()
         {
+            if (cycle.Phase == DayPhase.Evening)
+            {
+                return;
+            }
+
+            RiderState riders = business.Tick(Time.deltaTime, cycle.Phase == DayPhase.Open);
             int laps = fleet.IsOpen ? fleet.Drivers.Min(driver => driver.Laps) : 0;
             DayPhase before = cycle.Phase;
-            Apply(cycle.Tick(Time.deltaTime, laps));
+            Apply(cycle.Tick(Time.deltaTime, laps, riders));
             if (cycle.Phase != before)
             {
                 PhaseChanged?.Invoke();
@@ -64,6 +75,11 @@ namespace TrackTycoon.Gameplay.Day
                 return BuildRefusal.KartInUse;
             }
 
+            if (site.SomeoneCarries)
+            {
+                return BuildRefusal.HandsFull;
+            }
+
             return site.Validate().IsValid ? BuildRefusal.None : BuildRefusal.TrackNotClosed;
         }
 
@@ -79,6 +95,7 @@ namespace TrackTycoon.Gameplay.Day
             site.Lock();
             playerKart.ReturnToParking();
             fleet.PrepareTrack();
+            business.OpenDay();
             cycle.Open();
             PhaseChanged?.Invoke();
             return BuildRefusal.None;
@@ -87,30 +104,46 @@ namespace TrackTycoon.Gameplay.Day
         /// <summary>Lets nobody new onto the track; evening begins when the running session is over.</summary>
         public void RequestClose()
         {
-            if (cycle.Phase == DayPhase.Open)
+            if (cycle.Close())
             {
-                Apply(cycle.Close());
+                business.CloseGate();
                 PhaseChanged?.Invoke();
             }
         }
 
+        public BuildRefusal CanOrder()
+        {
+            return OrderedCount >= TruckCapacity ? BuildRefusal.TruckFull : business.CanPay(business.Tuning.PiecePrice);
+        }
+
+        /// <summary>Pays for a piece that comes with the truck the next evening.</summary>
         public BuildRefusal RequestOrder(TrackPieceType type)
         {
-            return cycle.Order(type) ? BuildRefusal.None : BuildRefusal.TruckFull;
+            BuildRefusal refusal = CanOrder();
+            if (refusal == BuildRefusal.None)
+            {
+                cycle.Order(type);
+                business.PayPiece();
+            }
+
+            return refusal;
         }
 
         void Apply(DayChange change)
         {
             switch (change)
             {
+                case DayChange.GateClosed:
+                    business.CloseGate();
+                    break;
                 case DayChange.SessionStarted:
-                    fleet.SendOut();
+                    business.StartSession();
                     break;
                 case DayChange.SessionEnded:
-                    fleet.Close();
+                    business.EndSession();
                     break;
                 case DayChange.EveningBegan:
-                    fleet.Close();
+                    business.FinishDay();
                     site.Unlock();
                     truck.Deliver(cycle.TakeDelivery());
                     break;

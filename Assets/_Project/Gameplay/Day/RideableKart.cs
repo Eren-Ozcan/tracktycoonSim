@@ -21,6 +21,7 @@ namespace TrackTycoon.Gameplay.Day
         [SerializeField] DayManager day;
         [Tooltip("Where the rider's eyes are.")]
         [SerializeField] Transform seat;
+        [SerializeField] Color paint = new Color(0.94f, 0.5f, 0.18f);
 
         Kart kart;
         KartInput input;
@@ -36,6 +37,7 @@ namespace TrackTycoon.Gameplay.Day
         void Awake()
         {
             kart = GetComponent<Kart>();
+            kart.SetPaint(paint);
             parkedPosition = transform.position;
             parkedRotation = transform.rotation;
         }

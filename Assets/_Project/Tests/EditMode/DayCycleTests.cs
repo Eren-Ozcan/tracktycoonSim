@@ -1,5 +1,6 @@
 using System.Linq;
 using NUnit.Framework;
+using TrackTycoon.Core.Business;
 using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Track;
 
@@ -11,7 +12,6 @@ namespace TrackTycoon.Tests
         {
             OpeningSeconds = 100f,
             SessionLaps = 3,
-            SessionBreakSeconds = 10f,
             TruckCapacity = 2,
         };
 
@@ -23,56 +23,55 @@ namespace TrackTycoon.Tests
         [Test]
         public void Evening_HasNoClock()
         {
-            Assert.That(cycle.Tick(100000f, 0), Is.EqualTo(DayChange.None));
+            Assert.That(cycle.Tick(100000f, 0, RiderState.Ready), Is.EqualTo(DayChange.None));
             Assert.That((cycle.Phase, cycle.Day), Is.EqualTo((DayPhase.Evening, 1)));
         }
 
         [Test]
-        public void OpenDay_RunsSessions_WithABreakBetween()
+        public void Session_StartsOnlyWithRiders_AndEndsAfterItsLaps()
         {
             Assert.That(cycle.Open(), Is.True);
             Assert.That(cycle.Open(), Is.False, "It is open already.");
-            Assert.That(cycle.Tick(1f, 0), Is.EqualTo(DayChange.SessionStarted));
-            Assert.That(cycle.Tick(30f, 2), Is.EqualTo(DayChange.None));
-            Assert.That(cycle.Tick(1f, 3), Is.EqualTo(DayChange.SessionEnded));
-            Assert.That(cycle.Tick(9f, 0), Is.EqualTo(DayChange.None));
-            Assert.That(cycle.Tick(2f, 0), Is.EqualTo(DayChange.SessionStarted));
+            Assert.That(cycle.Tick(1f, 0, RiderState.None), Is.EqualTo(DayChange.None));
+            Assert.That(cycle.Tick(1f, 0, RiderState.Ready), Is.EqualTo(DayChange.SessionStarted));
+            Assert.That(cycle.Tick(30f, 2, RiderState.Ready), Is.EqualTo(DayChange.None));
+            Assert.That(cycle.Tick(1f, 3, RiderState.None), Is.EqualTo(DayChange.SessionEnded));
+            Assert.That(cycle.Tick(1f, 0, RiderState.None), Is.EqualTo(DayChange.None));
+            Assert.That(cycle.Tick(1f, 0, RiderState.Ready), Is.EqualTo(DayChange.SessionStarted));
         }
 
         [Test]
         public void WhenTimeIsUp_TheLastSessionIsDrivenToItsEnd()
         {
             cycle.Open();
-            cycle.Tick(1f, 0);
-            Assert.That(cycle.Tick(500f, 1), Is.EqualTo(DayChange.None));
+            cycle.Tick(1f, 0, RiderState.Ready);
+            Assert.That(cycle.Tick(500f, 1, RiderState.None), Is.EqualTo(DayChange.GateClosed));
             Assert.That((cycle.Phase, cycle.SecondsLeft), Is.EqualTo((DayPhase.Closing, 0f)));
-            Assert.That(cycle.Tick(1f, 3), Is.EqualTo(DayChange.EveningBegan));
+            Assert.That(cycle.Tick(1f, 2, RiderState.None), Is.EqualTo(DayChange.None));
+            Assert.That(cycle.Tick(1f, 3, RiderState.None), Is.EqualTo(DayChange.SessionEnded));
+            Assert.That(cycle.Tick(1f, 0, RiderState.None), Is.EqualTo(DayChange.EveningBegan));
             Assert.That((cycle.Phase, cycle.Day), Is.EqualTo((DayPhase.Evening, 2)));
         }
 
         [Test]
-        public void ClosingEarly_WaitsForTheSession_ButNotForABreak()
+        public void WhoeverSitsInAKartAtClosingTime_StillDrives()
         {
             cycle.Open();
-            cycle.Tick(1f, 0);
-            Assert.That(cycle.Close(), Is.EqualTo(DayChange.None));
-            Assert.That(cycle.Phase, Is.EqualTo(DayPhase.Closing));
-            Assert.That(cycle.Tick(1f, 3), Is.EqualTo(DayChange.EveningBegan));
-
-            cycle.Open();
-            cycle.Tick(1f, 0);
-            cycle.Tick(1f, 3);
-            Assert.That(cycle.Close(), Is.EqualTo(DayChange.EveningBegan));
-            Assert.That(cycle.Day, Is.EqualTo(3));
+            Assert.That(cycle.Close(), Is.True);
+            Assert.That(cycle.Close(), Is.False);
+            Assert.That(cycle.Tick(1f, 0, RiderState.Ready), Is.EqualTo(DayChange.SessionStarted));
+            Assert.That(cycle.Tick(1f, 3, RiderState.None), Is.EqualTo(DayChange.SessionEnded));
+            Assert.That(cycle.Tick(1f, 0, RiderState.None), Is.EqualTo(DayChange.EveningBegan));
         }
 
         [Test]
-        public void TimeRunningOutDuringABreak_StartsNoNewSession()
+        public void Evening_WaitsForRidersWhoAreGettingIn()
         {
+            var cycle = new DayCycle(new DayTuning { OpeningSeconds = 100f, SessionLaps = 3, TruckCapacity = 2 });
             cycle.Open();
-            cycle.Tick(1f, 0);
-            cycle.Tick(95f, 3);
-            Assert.That(cycle.Tick(20f, 0), Is.EqualTo(DayChange.EveningBegan));
+            cycle.Close();
+            Assert.That(cycle.Tick(1f, 0, RiderState.Boarding), Is.EqualTo(DayChange.None));
+            Assert.That(cycle.Tick(1f, 0, RiderState.Ready), Is.EqualTo(DayChange.SessionStarted));
         }
 
         [Test]

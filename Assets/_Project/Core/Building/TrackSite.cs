@@ -30,6 +30,10 @@ namespace TrackTycoon.Core.Building
         DayIsOpen,
         KartInUse,
         TruckFull,
+        NotEnoughMoney,
+        /// <summary>No customer waits for this.</summary>
+        NobodyWaits,
+        EnoughKarts,
     }
 
     /// <summary>The cells that belong to the player's lot. Both corners are included.</summary>
@@ -95,6 +99,8 @@ namespace TrackTycoon.Core.Building
 
         /// <summary>The piece this player carries, or -1.</summary>
         public int CarriedBy(int player) => pieces.FindIndex(piece => piece.Place == Place.Carried && piece.Carrier == player);
+
+        public bool SomeoneCarries => pieces.Any(piece => piece.Place == Place.Carried);
 
         public TrackReport Validate()
         {

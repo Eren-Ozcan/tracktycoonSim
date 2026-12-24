@@ -13,7 +13,9 @@ namespace TrackTycoon.Player
 
         void LateUpdate()
         {
-            string text = Describe();
+            int held = day.Business.HeldMoney;
+            string till = $"Kasa: {day.Business.Money - held}" + (held > 0 ? $" (+{held} bekleyen bilet)" : string.Empty);
+            string text = $"{Describe()}   |   {till}";
             if (line.text != text)
             {
                 line.text = text;

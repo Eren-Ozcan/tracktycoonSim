@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TrackTycoon.Core.Business;
 using TrackTycoon.Core.Track;
 
 namespace TrackTycoon.Core.Day
@@ -17,6 +18,8 @@ namespace TrackTycoon.Core.Day
     public enum DayChange
     {
         None,
+        /// <summary>Time is up: nobody new is let in.</summary>
+        GateClosed,
         SessionStarted,
         SessionEnded,
         /// <summary>The last session is over too.</summary>
@@ -30,7 +33,6 @@ namespace TrackTycoon.Core.Day
         public float OpeningSeconds;
         /// <summary>A session ends when every kart has driven this many laps.</summary>
         public int SessionLaps;
-        public float SessionBreakSeconds;
         /// <summary>Pieces the truck brings in one evening at most.</summary>
         public int TruckCapacity;
     }
@@ -40,7 +42,6 @@ namespace TrackTycoon.Core.Day
     {
         readonly DayTuning tuning;
         readonly List<TrackPieceType> ordered = new List<TrackPieceType>();
-        float breakLeft;
 
         public DayCycle(DayTuning tuning)
         {
@@ -64,35 +65,39 @@ namespace TrackTycoon.Core.Day
 
             Phase = DayPhase.Open;
             SecondsLeft = tuning.OpeningSeconds;
-            breakLeft = 0f;
             return true;
         }
 
-        /// <summary>Closes before time is up. A running session is still driven to its end.</summary>
-        public DayChange Close()
+        /// <summary>Closes before time is up. The riders on the track and in the karts still get their session.</summary>
+        public bool Close()
         {
             if (Phase != DayPhase.Open)
             {
-                return DayChange.None;
+                return false;
             }
 
             Phase = DayPhase.Closing;
             SecondsLeft = 0f;
-            return SessionRunning ? DayChange.None : BeginEvening();
+            return true;
         }
 
         /// <param name="lapsOfSlowest">Laps driven in this session by the kart that is furthest behind.</param>
-        public DayChange Tick(float deltaTime, int lapsOfSlowest)
+        /// <param name="riders">Whether customers sit in karts. Evening waits for those who are still getting in.</param>
+        public DayChange Tick(float deltaTime, int lapsOfSlowest, RiderState riders)
         {
             if (Phase == DayPhase.Evening)
             {
                 return DayChange.None;
             }
 
-            SecondsLeft = Math.Max(0f, SecondsLeft - deltaTime);
-            if (SecondsLeft == 0f)
+            if (Phase == DayPhase.Open)
             {
-                Phase = DayPhase.Closing;
+                SecondsLeft = Math.Max(0f, SecondsLeft - deltaTime);
+                if (SecondsLeft == 0f)
+                {
+                    Close();
+                    return DayChange.GateClosed;
+                }
             }
 
             if (SessionRunning)
@@ -103,23 +108,16 @@ namespace TrackTycoon.Core.Day
                 }
 
                 SessionRunning = false;
-                breakLeft = tuning.SessionBreakSeconds;
-                return Phase == DayPhase.Closing ? BeginEvening() : DayChange.SessionEnded;
+                return DayChange.SessionEnded;
             }
 
-            if (Phase == DayPhase.Closing)
+            if (riders == RiderState.Ready)
             {
-                return BeginEvening();
+                SessionRunning = true;
+                return DayChange.SessionStarted;
             }
 
-            breakLeft -= deltaTime;
-            if (breakLeft > 0f)
-            {
-                return DayChange.None;
-            }
-
-            SessionRunning = true;
-            return DayChange.SessionStarted;
+            return Phase == DayPhase.Closing && riders == RiderState.None ? BeginEvening() : DayChange.None;
         }
 
         /// <summary>Puts a piece on the list for the next evening's truck. False when the truck is full.</summary>

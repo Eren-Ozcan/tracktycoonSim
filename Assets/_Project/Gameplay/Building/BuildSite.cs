@@ -37,6 +37,7 @@ namespace TrackTycoon.Gameplay.Building
         public BuildSettings Settings => settings;
         public LotArea Lot => lot;
         public bool IsLocked => site.IsLocked;
+        public bool SomeoneCarries => site.SomeoneCarries;
 
         void Awake()
         {

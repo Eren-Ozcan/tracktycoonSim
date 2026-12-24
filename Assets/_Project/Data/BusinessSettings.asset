@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe999a2d78058314da31a9997409a793, type: 3}
+  m_Name: BusinessSettings
+  m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.Business.BusinessSettings
+  tuning:
+    StartMoney: 500
+    StartKarts: 3
+    MaxKarts: 5
+    TicketPrice: 20
+    FuelPrice: 4
+    PiecePrice: 150
+    KartPrice: 1000
+    ArrivalSeconds: 11
+    QueueSpots: 6
+    FamilyShare: 0.5
+    GatherSeconds: 8
+    BoardSeconds: 4
+    HappyFrom: 0.65
+    Family:
+      IdealDifficulty: 0
+      DifficultyTolerance: 0.7
+      WantedSpeed: 0
+      PatienceSeconds: 45
+      DifficultyWeight: 0.62
+      SpeedWeight: 0
+      WaitWeight: 0.38
+    SpeedFan:
+      IdealDifficulty: 1
+      DifficultyTolerance: 0.7
+      WantedSpeed: 0.4
+      PatienceSeconds: 35
+      DifficultyWeight: 0.4
+      SpeedWeight: 0.23
+      WaitWeight: 0.37
+    Track:
+      CornerPoints: 1
+      DirectionChangePoints: 1
+      EasyPoints: 4
+      HardPoints: 14
+      SlowSpeed: 5.5
+      FastSpeed: 8.5

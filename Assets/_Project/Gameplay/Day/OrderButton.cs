@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Day
 {
-    /// <summary>One piece type on the order board. Pieces are free until Step 5 brings money.</summary>
+    /// <summary>One piece type on the order board.</summary>
     public sealed class OrderButton : Usable
     {
         [SerializeField] DayManager day;

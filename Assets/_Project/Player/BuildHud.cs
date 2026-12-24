@@ -4,6 +4,7 @@ using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay.Building;
+using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Day;
 using UnityEngine;
 using UnityEngine.UI;
@@ -38,6 +39,9 @@ namespace TrackTycoon.Player
                 case KartSwitch lever: return DescribeSwitch(lever.Day);
                 case OrderButton order: return DescribeOrder(order);
                 case RideableKart kart: return DescribeKart(kart);
+                case TicketBooth booth: return DescribeBooth(booth.Business);
+                case ParkedKart kart: return DescribeParkedKart(kart);
+                case KartOffer offer: return DescribeOffer(offer.Business);
             }
 
             if (builder.Carried != null)
@@ -80,15 +84,38 @@ namespace TrackTycoon.Player
 
         static string DescribeOrder(OrderButton order)
         {
-            bool full = order.Day.OrderedCount >= order.Day.TruckCapacity;
-            string action = full ? Explain(BuildRefusal.TruckFull) : "Sol tık: sipariş et, sonraki akşam gelir";
-            return $"{NameOf(order.Type)}\n{action}   |   Kamyonda {order.Day.OrderedCount}/{order.Day.TruckCapacity}";
+            BuildRefusal refusal = order.Day.CanOrder();
+            string action = refusal == BuildRefusal.None ? "Sol tık: sipariş et, sonraki akşam gelir" : Explain(refusal);
+            return $"{NameOf(order.Type)}: {order.Day.Business.Tuning.PiecePrice}\n{action}   |   Kamyonda {order.Day.OrderedCount}/{order.Day.TruckCapacity}";
         }
 
         string DescribeKart(RideableKart kart)
         {
             BuildRefusal refusal = kart.CanEnter(builder.PlayerNumber);
             return "Kart\n" + (refusal == BuildRefusal.None ? "Sol tık: bin" : Explain(refusal));
+        }
+
+        static string DescribeBooth(LotBusiness business)
+        {
+            return $"Bilet gişesi\n{(business.CanSellTicket() == BuildRefusal.None ? $"Sol tık: bilet kes, {business.Tuning.TicketPrice}" : "Sırada kimse yok")}";
+        }
+
+        static string DescribeParkedKart(ParkedKart kart)
+        {
+            switch (kart.Business.CanHandOut(kart.Number))
+            {
+                case BuildRefusal.None: return "Kiralık kart\nSol tık: sıradaki müşteriye ver";
+                case BuildRefusal.KartInUse: return "Kiralık kart\nMüşteri bindi, seans başlıyor";
+                default: return "Kiralık kart\nBileti olan müşteri yok";
+            }
+        }
+
+        static string DescribeOffer(LotBusiness business)
+        {
+            BuildRefusal refusal = business.CanBuyKart();
+            string action = refusal == BuildRefusal.None ? "Sol tık: satın al, sonraki akşam gelir" : Explain(refusal);
+            string coming = business.KartsOrdered > 0 ? $", {business.KartsOrdered} yolda" : string.Empty;
+            return $"Yeni kart: {business.Tuning.KartPrice}\n{action}   |   {business.Karts}/{business.Tuning.MaxKarts} kart{coming}";
         }
 
         static IEnumerable<string> Missing(TrackReport report)
@@ -122,6 +149,8 @@ namespace TrackTycoon.Player
                 case BuildRefusal.KartInUse: return "Kartta biri var";
                 case BuildRefusal.HandsFull: return "Önce elindekini bırak";
                 case BuildRefusal.TruckFull: return "Kamyon dolu";
+                case BuildRefusal.NotEnoughMoney: return "Para yetmiyor";
+                case BuildRefusal.EnoughKarts: return "Daha fazla kart sığmaz";
                 default: return "Olmaz";
             }
         }

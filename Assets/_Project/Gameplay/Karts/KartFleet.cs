@@ -16,6 +16,7 @@ namespace TrackTycoon.Gameplay.Karts
     [RequireComponent(typeof(TrackLayout))]
     public sealed class KartFleet : MonoBehaviour
     {
+        const int Colors = 5;
         const float GridSpacing = 1.2f;
         const float RescueStep = 1f;
         const float ProbeHeight = 2f;
@@ -36,6 +37,7 @@ namespace TrackTycoon.Gameplay.Karts
         /// <summary>True while karts are out on the track.</summary>
         public bool IsOpen { get; private set; }
         public RacingLine Line { get; private set; }
+        public SpeedPlan Plan => plan;
         public IReadOnlyList<Kart> Karts => karts;
         public IReadOnlyList<KartDriver> Drivers => drivers;
 
@@ -85,12 +87,14 @@ namespace TrackTycoon.Gameplay.Karts
             return true;
         }
 
-        public void SendOut() => SendOut(kartCount);
+        public void SendOut(int count) => SendOut(Enumerable.Range(0, count).ToList());
 
         /// <summary>Lines karts up behind the start line of the prepared track; they drive off at once.</summary>
-        public void SendOut(int count)
+        /// <param name="numbers">Which karts these are. The number decides the colour.</param>
+        public void SendOut(IReadOnlyList<int> numbers)
         {
             Close();
+            int count = numbers.Count;
             traffic = new TrafficDirector(Line, settings.Specs, settings.Driver);
             states = new TrafficState[count];
             orders = new TrafficOrder[count];
@@ -101,8 +105,8 @@ namespace TrackTycoon.Gameplay.Karts
                 float pace = count > 1 ? Mathf.Lerp(settings.Driver.SlowestPace, 1f, i / (count - 1f)) : 1f;
                 float distance = Line.Wrap(-spacing * (i + 0.5f));
                 Kart kart = Instantiate(kartPrefab, transform);
-                kart.name = $"Kart {i + 1}";
-                kart.SetPaint(Color.HSVToRGB(i / (float)count, 0.7f, 0.9f));
+                kart.name = $"Kart {numbers[i] + 1}";
+                kart.SetPaint(ColorOf(numbers[i]));
                 PoseAt(distance, out Vector3 position, out Quaternion rotation);
                 kart.Teleport(position, rotation);
                 karts.Add(kart);
@@ -111,6 +115,8 @@ namespace TrackTycoon.Gameplay.Karts
 
             IsOpen = true;
         }
+
+        public static Color ColorOf(int number) => Color.HSVToRGB(Mathf.Repeat(number / (float)Colors, 1f), 0.7f, 0.9f);
 
         /// <summary>Takes all karts off the track.</summary>
         public void Close()
