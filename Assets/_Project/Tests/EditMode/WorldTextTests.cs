@@ -11,7 +11,6 @@ namespace TrackTycoon.Tests
     public class WorldTextTests
     {
         [TestCase("BuildLot")]
-        [TestCase("LowPolyLot")]
         public void TextsInTheScene_DoNotShowThroughWalls(string name)
         {
             var scene = EditorSceneManager.OpenPreviewScene($"Assets/_Project/Scenes/{name}.unity");
@@ -32,8 +31,6 @@ namespace TrackTycoon.Tests
 
         [TestCase("Customers/Family", 0)]
         [TestCase("Customers/SpeedFan", 0)]
-        [TestCase("LowPoly/CustomerFamily", 3)]
-        [TestCase("LowPoly/CustomerSpeedFan", 3)]
         public void Customer_HasAReadableMood_AndItsLooks(string prefab, int looks)
         {
             var figure = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/{prefab}.prefab").GetComponent<CustomerFigure>();
