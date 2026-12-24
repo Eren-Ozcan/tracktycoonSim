@@ -31,7 +31,9 @@ namespace TrackTycoon.Tests
             yield return null;
             Assert.That(day.Phase, Is.EqualTo(DayPhase.Open));
             var fleet = site.GetComponent<KartFleet>();
-            Assert.That(fleet.Karts.Count, Is.EqualTo(5));
+            yield return ServeOneCustomer(kart: 0);
+            yield return WaitForSession();
+            Assert.That(fleet.Karts.Count, Is.EqualTo(1));
             Time.captureDeltaTime = 0.1f;
             float deadline = Time.time + 60f;
             while (fleet.IsOpen && fleet.Drivers.Min(driver => driver.Laps) < 2 && Time.time < deadline)

@@ -3,10 +3,13 @@ using System.Collections;
 using System.Linq;
 using NUnit.Framework;
 using TrackTycoon.Core.Building;
+using TrackTycoon.Core.Business;
 using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay;
 using TrackTycoon.Gameplay.Building;
+using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Day;
+using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Track;
 using TrackTycoon.Player;
 using UnityEditor.SceneManagement;
@@ -20,7 +23,7 @@ namespace TrackTycoon.Tests
     /// <summary>A player on the empty lot who does everything by looking, clicking and pressing keys.</summary>
     public abstract class LotTest
     {
-        const string ScenePath = "Assets/_Project/Scenes/BuildLot.unity";
+        protected virtual string ScenePath => "Assets/_Project/Scenes/BuildLot.unity";
         protected const float EyeHeight = 1.65f;
 
         static readonly (TrackPieceType Type, GridCell Cell, int Turns)[] SmallestLap =
@@ -39,6 +42,7 @@ namespace TrackTycoon.Tests
         protected Builder builder;
         protected BuildSite site;
         protected DayManager day;
+        protected LotBusiness business;
         protected Transform eyes;
 
         [UnitySetUp]
@@ -52,6 +56,7 @@ namespace TrackTycoon.Tests
             builder = Object.FindFirstObjectByType<Builder>();
             site = builder.Site;
             day = site.GetComponent<DayManager>();
+            business = day.Business;
             // A batch run has no window to lock the cursor to.
             builder.NeedsLockedCursor = false;
             eyes = builder.GetComponentInChildren<Camera>().transform;
@@ -99,6 +104,14 @@ namespace TrackTycoon.Tests
             return site.transform.TransformPoint(new Vector3(middle.X, 0f, middle.Z));
         }
 
+        /// <summary>For the message of a failed test: what the hands know, and what really lies ahead.</summary>
+        string WhatThePlayerSees()
+        {
+            RaycastHit[] hits = Physics.RaycastAll(eyes.position, eyes.forward, site.Settings.TakeReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            string ahead = string.Join(", ", hits.OrderBy(hit => hit.distance).Select(hit => $"{hit.collider.transform.parent?.name}/{hit.collider.name} at {hit.distance:0.00} m"));
+            return $"carried: {builder.Carried}, usable: {builder.LookedAtUsable}, hands on: {builder.isActiveAndEnabled}, frame {Time.frameCount}, eyes {eyes.position} looking {eyes.forward}, ahead: [{ahead}]";
+        }
+
         protected IEnumerator TakeFromPile(TrackPieceType type)
         {
             TrackPiece top = Object.FindObjectsByType<TrackPiece>(FindObjectsSortMode.None)
@@ -106,9 +119,9 @@ namespace TrackTycoon.Tests
                 .OrderByDescending(piece => piece.transform.position.y)
                 .First();
             yield return LookAt(top.transform.TransformPoint(PointOn(type)), 1.2f);
-            Assert.That(builder.LookedAtPiece, Is.EqualTo(top));
+            Assert.That(builder.LookedAtPiece, Is.EqualTo(top), WhatThePlayerSees());
             yield return Click(mouse.leftButton);
-            Assert.That(builder.Carried, Is.EqualTo(top));
+            Assert.That(builder.Carried, Is.EqualTo(top), $"The click took nothing. {WhatThePlayerSees()}");
         }
 
         protected IEnumerator FitAt(TrackPieceType type, GridCell cell, int turns)
@@ -145,6 +158,39 @@ namespace TrackTycoon.Tests
         {
             var lever = Object.FindFirstObjectByType<KartSwitch>();
             yield return Use(lever, lever.transform.position + Vector3.up * 0.8f);
+        }
+
+        /// <summary>Waits for a customer, sells the ticket at the booth and hands over a kart, all by clicking.</summary>
+        protected IEnumerator ServeOneCustomer(int kart)
+        {
+            Time.captureDeltaTime = 0.1f;
+            float deadline = Time.time + 60f;
+            while (business.CanSellTicket() != BuildRefusal.None && Time.time < deadline)
+            {
+                yield return null;
+            }
+
+            Time.captureDeltaTime = 0f;
+            var booth = Object.FindFirstObjectByType<TicketBooth>();
+            yield return Use(booth, booth.transform.position + Vector3.up);
+            Assert.That(business.In(CustomerState.HasTicket).Count(), Is.EqualTo(1));
+            ParkedKart parked = Object.FindObjectsByType<ParkedKart>(FindObjectsSortMode.None).First(candidate => candidate.Number == kart);
+            yield return Use(parked, parked.transform.position + Vector3.up * 0.3f);
+            Assert.That(business.In(CustomerState.Seated).Count(), Is.EqualTo(1));
+        }
+
+        protected IEnumerator WaitForSession()
+        {
+            var fleet = site.GetComponent<KartFleet>();
+            Time.captureDeltaTime = 0.1f;
+            float deadline = Time.time + 60f;
+            while (!fleet.IsOpen && Time.time < deadline)
+            {
+                yield return null;
+            }
+
+            Time.captureDeltaTime = 0f;
+            Assert.That(fleet.IsOpen, Is.True, "The session never started.");
         }
 
         protected int VisibleMarkers() => site.GetComponentsInChildren<Transform>().Count(child => child.name.StartsWith("OpenEndMarker"));

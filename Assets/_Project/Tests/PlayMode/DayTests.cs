@@ -43,7 +43,8 @@ namespace TrackTycoon.Tests
                 yield return UseSwitch();
                 yield return null;
                 Assert.That(day.Phase, Is.EqualTo(DayPhase.Open));
-                Assert.That(fleet.IsOpen, Is.True);
+                yield return ServeOneCustomer(kart: 0);
+                yield return WaitForSession();
 
                 // The road is locked, whichever piece the player looks at.
                 fleet.enabled = false;
@@ -91,7 +92,10 @@ namespace TrackTycoon.Tests
                 yield return Use(button, button.transform.position);
             }
 
-            Assert.That(day.OrderedCount, Is.EqualTo(day.TruckCapacity), "No more than fits on the truck.");
+            int affordable = business.Tuning.StartMoney / business.Tuning.PiecePrice;
+            Assert.That(affordable, Is.LessThan(day.TruckCapacity));
+            Assert.That(day.OrderedCount, Is.EqualTo(affordable), "No more than the money buys.");
+            Assert.That(business.Money, Is.EqualTo(business.Tuning.StartMoney - affordable * business.Tuning.PiecePrice));
             yield return UseSwitch();
             yield return null;
             Assert.That(StartLines(), Is.EqualTo(1), "Nothing comes before the evening.");
@@ -109,7 +113,7 @@ namespace TrackTycoon.Tests
 
             Time.captureDeltaTime = 0f;
             Assert.That(truck.IsBusy, Is.False);
-            Assert.That(StartLines(), Is.EqualTo(1 + day.TruckCapacity));
+            Assert.That(StartLines(), Is.EqualTo(1 + affordable));
             Assert.That(day.OrderedCount, Is.Zero);
             yield return TakeFromPile(TrackPieceType.StartLine);
             yield return FitAt(TrackPieceType.StartLine, new GridCell(-4, 8), 0);
