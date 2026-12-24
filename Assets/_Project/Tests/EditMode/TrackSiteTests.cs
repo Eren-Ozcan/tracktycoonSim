@@ -78,6 +78,31 @@ namespace TrackTycoon.Tests
         }
 
         [Test]
+        public void KitThatReachesOntoARoadCell_CountsAsLyingOnIt()
+        {
+            Fit(TrackPieceType.Straight, 0, 0, 0);
+            site.Take(Me, site.AddLoose(TrackPieceType.WideCorner, Pile));
+            Assert.That(site.PutDown(Me, new GridCell(1, 0), new GridCell(0, 0)), Is.EqualTo(BuildRefusal.OnTheRoad));
+            Assert.That(site.CarriedBy(Me), Is.GreaterThanOrEqualTo(0), "A refused piece stays in the hands.");
+            site.PutDown(Me, new GridCell(1, 0), new GridCell(2, 0));
+            site.Take(Me, site.AddLoose(TrackPieceType.Straight, Pile));
+            Assert.That(site.CanFit(Me, new GridCell(2, 0), 0), Is.EqualTo(BuildRefusal.LoosePieceInTheWay));
+        }
+
+        [Test]
+        public void TwoPlayers_FitAndPutDown_TheirOwnPieces()
+        {
+            int mine = site.AddLoose(TrackPieceType.Straight, Pile);
+            int theirs = site.AddLoose(TrackPieceType.LongStraight, Pile);
+            site.Take(Me, mine);
+            site.Take(Friend, theirs);
+            Assert.That(site.Fit(Friend, new GridCell(0, 0), 0), Is.EqualTo(BuildRefusal.None));
+            Assert.That((site.IsFitted(theirs), site.IsFitted(mine)), Is.EqualTo((true, false)));
+            Assert.That(site.CarriedBy(Me), Is.EqualTo(mine));
+            Assert.That(site.PutDown(Friend, Pile), Is.EqualTo(BuildRefusal.HandsEmpty));
+        }
+
+        [Test]
         public void TwoPlayers_EachCarryOnePiece_AndNotTheSame()
         {
             int first = site.AddLoose(TrackPieceType.Straight, Pile);

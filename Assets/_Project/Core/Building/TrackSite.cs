@@ -24,6 +24,12 @@ namespace TrackTycoon.Core.Building
         LoosePieceInTheWay,
         /// <summary>Loose pieces may not be left on the road.</summary>
         OnTheRoad,
+        /// <summary>Something solid stands where the piece would be put down.</summary>
+        NoRoom,
+        /// <summary>Only in the evening.</summary>
+        DayIsOpen,
+        KartInUse,
+        TruckFull,
     }
 
     /// <summary>The cells that belong to the player's lot. Both corners are included.</summary>
@@ -56,7 +62,7 @@ namespace TrackTycoon.Core.Building
             public TrackPieceType Type;
             public Place Place;
             public int Carrier;
-            public GridCell LooseCell;
+            public GridCell[] LooseCells;
             public PlacedTrackPiece Fitted;
         }
 
@@ -68,13 +74,13 @@ namespace TrackTycoon.Core.Building
             this.lot = lot;
         }
 
-        /// <summary>True while karts drive. Loose pieces may still be moved, the road may not.</summary>
+        /// <summary>True while the day is open. Loose pieces may still be moved, the road may not.</summary>
         public bool IsLocked { get; private set; }
 
-        /// <summary>Adds a loose piece and returns its number.</summary>
-        public int AddLoose(TrackPieceType type, GridCell cell)
+        /// <summary>Adds a loose piece that touches these cells and returns its number.</summary>
+        public int AddLoose(TrackPieceType type, params GridCell[] cells)
         {
-            pieces.Add(new Piece { Type = type, Place = Place.Loose, LooseCell = cell });
+            pieces.Add(new Piece { Type = type, Place = Place.Loose, LooseCells = cells });
             return pieces.Count - 1;
         }
 
@@ -147,7 +153,7 @@ namespace TrackTycoon.Core.Building
                 return BuildRefusal.Overlap;
             }
 
-            return pieces.Any(piece => piece.Place == Place.Loose && cells.Contains(piece.LooseCell))
+            return pieces.Any(piece => piece.Place == Place.Loose && piece.LooseCells.Any(cells.Contains))
                 ? BuildRefusal.LoosePieceInTheWay
                 : BuildRefusal.None;
         }
@@ -166,23 +172,31 @@ namespace TrackTycoon.Core.Building
             return refusal;
         }
 
-        /// <summary>Lays the carried piece on the ground without making it part of the road.</summary>
-        public BuildRefusal PutDown(int player, GridCell cell)
+        /// <param name="cells">Every cell the loose piece would touch.</param>
+        public BuildRefusal CanPutDown(int player, params GridCell[] cells)
         {
-            int carried = CarriedBy(player);
-            if (carried < 0)
+            if (CarriedBy(player) < 0)
             {
                 return BuildRefusal.HandsEmpty;
             }
 
-            if (pieces.Any(piece => piece.Place == Place.Fitted && piece.Fitted.OccupiedCells().Contains(cell)))
+            return pieces.Any(piece => piece.Place == Place.Fitted && piece.Fitted.OccupiedCells().Any(cells.Contains))
+                ? BuildRefusal.OnTheRoad
+                : BuildRefusal.None;
+        }
+
+        /// <summary>Lays the carried piece on the ground without making it part of the road.</summary>
+        public BuildRefusal PutDown(int player, params GridCell[] cells)
+        {
+            BuildRefusal refusal = CanPutDown(player, cells);
+            if (refusal == BuildRefusal.None)
             {
-                return BuildRefusal.OnTheRoad;
+                Piece piece = pieces[CarriedBy(player)];
+                piece.Place = Place.Loose;
+                piece.LooseCells = cells;
             }
 
-            pieces[carried].Place = Place.Loose;
-            pieces[carried].LooseCell = cell;
-            return BuildRefusal.None;
+            return refusal;
         }
 
         /// <summary>Freezes the road so karts can drive on it. Needs one closed lap.</summary>
