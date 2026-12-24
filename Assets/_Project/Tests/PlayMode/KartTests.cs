@@ -9,6 +9,7 @@ using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Track;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -21,12 +22,16 @@ namespace TrackTycoon.Tests
         const float FrameSeconds = 0.5f;
         const float KartHalfWidth = 0.6f;
 
+        // The scene has a player whose actions connect to the devices of the moment. Without this, they stay
+        // connected to the real mouse, and every later test that clicks with a test mouse takes nothing.
+        readonly InputTestFixture input = new InputTestFixture();
         float normalMaximumDelta;
         KartFleet[] fleets;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            input.Setup();
             normalMaximumDelta = Time.maximumDeltaTime;
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
@@ -41,6 +46,7 @@ namespace TrackTycoon.Tests
         {
             Time.captureDeltaTime = 0f;
             Time.maximumDeltaTime = normalMaximumDelta;
+            input.TearDown();
         }
 
         [UnityTest]
