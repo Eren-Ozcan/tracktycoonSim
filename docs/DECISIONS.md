@@ -92,6 +92,10 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
   that moves pieces; the player's `Builder` only sends requests, ready for co-op.
 - Until Step 4 a switch on the lot starts the karts on a closed lap and locks the road.
 
+- Added 2026-12-24, chosen by the user: kits keep their size (`kitScale` 0.1), and a fixed sign behind every
+  pile shows the piece from both sides, also where the truck unloads. The panels hang above head height, so
+  pieces are carried under them. The signs belong to the scene; they are not track pieces.
+
 ### D-008 (2026-12-24) How a day runs. Status: draft, made by Claude overnight, waits for the user's play test
 - Context: PIPELINE.md Step 4, written while the user was away. Every choice here can be changed.
 - Phases: evening, open, closing. The switch on the lot opens the day, and only when the track is one closed
