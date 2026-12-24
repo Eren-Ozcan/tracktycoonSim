@@ -131,6 +131,29 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
 - The day does not open while someone carries a piece.
 - `LotBusiness` is the only class that changes the money and the customers. All numbers are in
   `Assets/_Project/Data/BusinessSettings.asset`.
-- Satisfaction does not change the money yet. Whether it should is open.
+- Satisfaction does not change the money yet; D-011 changes that.
 - Play tests that load a scene with a player use `InputTestFixture`; one that does not leaves the shared
   input actions on the real mouse and breaks the clicks of every later test.
+
+### D-011 (2026-12-24) Happy customers bring more customers. Status: the user decided it; the plan below waits for approval, no code yet
+- Decision: customers who leave happy raise the number of customers who come the next day. The user chose this
+  over keeping satisfaction only as complaints. It serves pillar 2, "My track has a character, and customers
+  feel it". It belongs to PIPELINE.md Step 5, before "KARAR 2".
+- Rule: `next day's crowd = 1 + min(MostExtra, happy customers x ExtraPerHappy)`. The time between two arrivals
+  is `ArrivalSeconds / crowd`. Only the day before counts, so nothing piles up over weeks. Unhappy customers
+  bring nobody, but they do not push the crowd below normal. The first day is normal.
+- Core: a new class `WordOfMouth` in `Core/Business` turns a finished `DaySummary` into the crowd.
+  `CustomerService.Open` gets the crowd and uses it for arrivals. Neither knows the scene.
+- Authority: `LotBusiness.FinishDay` works the crowd out from the finished day and `OpenDay` passes it on. No
+  request from a player can change it, so only the host decides it in co-op. It follows from `LastDay` alone,
+  which keeps saving simple in Step 8.
+- Numbers in `BusinessSettings.asset`, all draft: `ExtraPerHappy` 0.04, `MostExtra` 0.6, and `ArrivalSeconds`
+  from 11 to 15. The last one matters: at 11 s, about 22 customers come in a 240 s day. If three karts cannot
+  serve that many, extra customers would only mean longer waits. At 15 s about 16 come, and up to 26 when the
+  crowd is largest, which gives a reason to buy karts. How many three and five karts really serve is to be
+  measured in the scene before the numbers are kept.
+- Shown on the day board, in one line: how many left happy and how much busier the next day will be.
+- Rule tests: no happy customers gives a normal day; more happy customers give a bigger crowd; the crowd stops
+  at the limit; only the last day counts; a bigger crowd brings more arrivals in the same time; the queue limit
+  still holds. Scene test: a day with a happy customer makes the next day busier and the board says so.
+- Left out, as a note: happy families bringing families and happy speed fans bringing speed fans.
