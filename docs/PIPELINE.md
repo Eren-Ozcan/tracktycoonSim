@@ -34,7 +34,7 @@ Bir adım bitmeden sonrakine geçme. Hata çıkarsa Console'daki tam hata metnin
 
 Bunları projenin `CLAUDE.md` dosyasına da koy.
 
-- Motor Unity, dil C#. Görsel stil low-poly. Low-poly set oyuna girdi, gri kutu sahneler de duruyor (kullanıcı kararı, 2026-12-24; D-009).
+- Motor Unity, dil C#. Görsel stil low-poly; adım 9'a kadar yalnızca gri kutu.
 - Bakış birinci şahıs. Oyuncu işleri menüden değil, eliyle yapar.
 - Pist yolu gündüz değişmez. Yalnızca akşam, kapanıştan sonra değişir.
 - Parçaları oyuncu taşır, döndürür ve takar. Kendiliğinden yerleşmezler.
@@ -143,7 +143,7 @@ En riskli adım budur.
 
 Satın almayı ve görsel seçimi sen yaparsın.
 
-İlk low-poly set 2026-12-24'te erken alındı (D-009). Bu adım kalan modelleri ve son görsel seçimi kapsar.
+Hazır bir low-poly set bu adımı bekliyor; yeri ve nasıl geri alınacağı `docs/DECISIONS.md` D-009'da.
 
 - Araç, bina, müşteri ve animasyon: hazır low-poly paket, mümkünse tek yapımcıdan
 - Pist parçası ve bariyer: kendi modelin, adım 1'deki ızgara ölçüsüyle

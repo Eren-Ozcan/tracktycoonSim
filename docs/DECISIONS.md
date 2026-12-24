@@ -108,15 +108,16 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
   `Assets/_Project/Data/DaySettings.asset`: 240 s, 3 laps, 10 s and 8 pieces, all draft values.
 - Supersedes the last line of D-007: the switch now opens and closes the day.
 
-### D-009 (2026-12-24) The low-poly set comes in before Step 9. Status: accepted by the user
-- Context: the user asked overnight for better looks. The rule was grey boxes only until Step 9. On
-  2026-12-24 the user chose to take both Step 5 and the low-poly set into the game and to change that rule.
-- `Tools/Blender/build_lowpoly_set.py` makes every mesh and one palette texture. The menu "Track
-  Tycoon/Build Low-poly Lot" makes prefab variants and `Scenes/LowPolyLot.unity` from `BuildLot.unity`.
-- Colliders, rules and settings are those of the grey box. Only the visuals differ. The grey scenes stay,
-  and `Lot.unity` is still the only scene in the build settings.
-- `VISION.md` still says "grey boxes until the asset step" as a firm item. It changes only with the user's
-  approval, together with the same line in `CLAUDE.md`.
+### D-009 (2026-12-24) The game stays grey until Step 9; a low-poly set waits. Status: accepted by the user
+- Context: the user asked overnight for better looks, so a low-poly set was made beside the grey box. The user
+  first chose to take it into the game. When told that `VISION.md` holds "grey boxes until the asset step" as a
+  firm item, the user chose to stay with the grey box. The rule and the vision did not change.
+- The set was taken out of the project the same day. Its 48 files came in with commits `ba4fdf8` and `05bb3a3`
+  and left with the revert after them, so reverting that revert brings them back.
+- Copies with the Blender sources: `D:\overnight-builds-2026-12-24\tracktycoonSim\lowpoly-set` and
+  `C:\Projects\overnight-report-2026-12-24\tracktycoonSim\lowpoly-set`.
+- For Step 9: colliders, rules and settings are those of the grey box, only the visuals differ. The menu "Track
+  Tycoon/Build Low-poly Lot" makes the prefab variants and the scene again from `BuildLot.unity`.
 
 ### D-010 (2026-12-24) Customers and money. Status: draft, made by Claude overnight, waits for the user's play test
 - Context: PIPELINE.md Step 5. The user chose to take it into the game on 2026-12-24; the choices below were
