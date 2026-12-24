@@ -9,7 +9,7 @@ namespace TrackTycoon.Gameplay.Karts
 {
     /// <summary>
     /// Runs the AI karts of one track and is the only one that places, drives or rescues them. The racing
-    /// line is worked out once in <see cref="Open"/>, because the track cannot change until it closes.
+    /// line is worked out once in <see cref="PrepareTrack"/>, because the track cannot change until it closes.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-10)]
@@ -30,8 +30,10 @@ namespace TrackTycoon.Gameplay.Karts
         TrafficState[] states;
         TrafficOrder[] orders;
         TrafficDirector traffic;
+        SpeedPlan plan;
         KartSettings settings;
 
+        /// <summary>True while karts are out on the track.</summary>
         public bool IsOpen { get; private set; }
         public RacingLine Line { get; private set; }
         public IReadOnlyList<Kart> Karts => karts;
@@ -55,6 +57,18 @@ namespace TrackTycoon.Gameplay.Karts
         public bool Open(int count)
         {
             Close();
+            if (!PrepareTrack())
+            {
+                return false;
+            }
+
+            SendOut(count);
+            return true;
+        }
+
+        /// <summary>Works out the racing line for all sessions until the track changes again.</summary>
+        public bool PrepareTrack()
+        {
             List<PlacedTrackPiece> pieces = GetComponent<TrackLayout>().GetPieces().Select(piece => piece.Placement).ToList();
             TrackReport report = TrackValidator.Validate(pieces);
             if (!report.IsValid)
@@ -67,8 +81,17 @@ namespace TrackTycoon.Gameplay.Karts
             Physics.SyncTransforms();
             settings = kartPrefab.Settings;
             Line = new RacingLine(pieces, report);
+            plan = new SpeedPlan(Line, settings.Specs, settings.Driver);
+            return true;
+        }
+
+        public void SendOut() => SendOut(kartCount);
+
+        /// <summary>Lines karts up behind the start line of the prepared track; they drive off at once.</summary>
+        public void SendOut(int count)
+        {
+            Close();
             traffic = new TrafficDirector(Line, settings.Specs, settings.Driver);
-            var plan = new SpeedPlan(Line, settings.Specs, settings.Driver);
             states = new TrafficState[count];
             orders = new TrafficOrder[count];
             float spacing = settings.Specs.Length + GridSpacing;
@@ -87,9 +110,9 @@ namespace TrackTycoon.Gameplay.Karts
             }
 
             IsOpen = true;
-            return true;
         }
 
+        /// <summary>Takes all karts off the track.</summary>
         public void Close()
         {
             foreach (Kart kart in karts)

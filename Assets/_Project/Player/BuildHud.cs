@@ -1,7 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using TrackTycoon.Core.Building;
+using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Gameplay.Building;
+using TrackTycoon.Gameplay.Day;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,6 +14,7 @@ namespace TrackTycoon.Player
     public sealed class BuildHud : MonoBehaviour
     {
         [SerializeField] Builder builder;
+        [SerializeField] KartRider rider;
         [SerializeField] Text hint;
 
         void LateUpdate()
@@ -24,9 +28,16 @@ namespace TrackTycoon.Player
 
         string Describe()
         {
-            if (builder.LookedAtSwitch != null)
+            if (rider.IsRiding)
             {
-                return DescribeSwitch();
+                return $"{Mathf.Abs(rider.Kart.Speed) * 3.6f:0} km/sa\nW / S: gaz, fren   |   A / D: direksiyon   |   E: in";
+            }
+
+            switch (builder.LookedAtUsable)
+            {
+                case KartSwitch lever: return DescribeSwitch(lever.Day);
+                case OrderButton order: return DescribeOrder(order);
+                case RideableKart kart: return DescribeKart(kart);
             }
 
             if (builder.Carried != null)
@@ -34,7 +45,10 @@ namespace TrackTycoon.Player
                 string fit = builder.TargetRefusal == BuildRefusal.None
                     ? "Sol tık: tak"
                     : Explain(builder.TargetRefusal);
-                return $"{NameOf(builder.Carried.Type)}\n{fit}   |   R / tekerlek: döndür   |   Sağ tık: yere bırak";
+                string putDown = builder.PutDownRefusal == BuildRefusal.None
+                    ? "Sağ tık: yere bırak"
+                    : Explain(builder.PutDownRefusal);
+                return $"{NameOf(builder.Carried.Type)}\n{fit}   |   R / tekerlek: döndür   |   {putDown}";
             }
 
             if (builder.LookedAtPiece == null)
@@ -47,17 +61,34 @@ namespace TrackTycoon.Player
             return $"{NameOf(builder.LookedAtPiece.Type)}\n{(refusal == BuildRefusal.None ? take : Explain(refusal))}";
         }
 
-        string DescribeSwitch()
+        static string DescribeSwitch(DayManager day)
         {
-            if (builder.Site.KartsAreDriving)
+            switch (day.Phase)
             {
-                return "Şalter\nSol tık: kartları kaldır, pisti aç";
+                case DayPhase.Open: return "Şalter\nSol tık: kapıyı kapat, son seans bitsin";
+                case DayPhase.Closing: return "Şalter\nSon seans bitiyor";
             }
 
-            TrackReport report = builder.Site.Validate();
-            return report.IsValid
-                ? "Şalter\nSol tık: kartları başlat"
-                : "Şalter\nPist hazır değil: " + string.Join(", ", Missing(report));
+            BuildRefusal refusal = day.CanOpen();
+            switch (refusal)
+            {
+                case BuildRefusal.None: return $"Şalter\nSol tık: {day.Day}. günü aç";
+                case BuildRefusal.TrackNotClosed: return "Şalter\nPist hazır değil: " + string.Join(", ", Missing(day.Site.Validate()));
+                default: return "Şalter\n" + Explain(refusal);
+            }
+        }
+
+        static string DescribeOrder(OrderButton order)
+        {
+            bool full = order.Day.OrderedCount >= order.Day.TruckCapacity;
+            string action = full ? Explain(BuildRefusal.TruckFull) : "Sol tık: sipariş et, sonraki akşam gelir";
+            return $"{NameOf(order.Type)}\n{action}   |   Kamyonda {order.Day.OrderedCount}/{order.Day.TruckCapacity}";
+        }
+
+        string DescribeKart(RideableKart kart)
+        {
+            BuildRefusal refusal = kart.CanEnter(builder.PlayerNumber);
+            return "Kart\n" + (refusal == BuildRefusal.None ? "Sol tık: bin" : Explain(refusal));
         }
 
         static IEnumerable<string> Missing(TrackReport report)
@@ -80,11 +111,17 @@ namespace TrackTycoon.Player
         {
             switch (refusal)
             {
-                case BuildRefusal.TrackLocked: return "Kartlar sürerken pist değişmez";
+                case BuildRefusal.TrackLocked: return "Gündüz pist değişmez";
                 case BuildRefusal.OutsideLot: return "Arsanın dışı";
                 case BuildRefusal.Overlap: return "Burada başka parça var";
                 case BuildRefusal.LoosePieceInTheWay: return "Önce yerdeki paketi kaldır";
                 case BuildRefusal.PieceInUse: return "Bunu başkası taşıyor";
+                case BuildRefusal.OnTheRoad: return "Yola bırakılmaz";
+                case BuildRefusal.NoRoom: return "Bırakacak yer yok";
+                case BuildRefusal.DayIsOpen: return "Yalnız akşam";
+                case BuildRefusal.KartInUse: return "Kartta biri var";
+                case BuildRefusal.HandsFull: return "Önce elindekini bırak";
+                case BuildRefusal.TruckFull: return "Kamyon dolu";
                 default: return "Olmaz";
             }
         }

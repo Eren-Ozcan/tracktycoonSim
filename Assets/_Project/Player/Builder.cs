@@ -1,6 +1,7 @@
 using System.Linq;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Gameplay;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Track;
 using UnityEngine;
@@ -37,17 +38,25 @@ namespace TrackTycoon.Player
         // One local player until co-op; the site already keeps carriers apart by this number.
         public int PlayerNumber => 0;
 
+        /// <summary>Clicks count only while the cursor is locked: a free one is on its way to another window.</summary>
+        public bool NeedsLockedCursor { get; set; } = true;
+
         public BuildSite Site => site;
         public TrackPiece Carried { get; private set; }
 
         /// <summary>The loose or fitted piece the player looks at with empty hands.</summary>
         public TrackPiece LookedAtPiece { get; private set; }
-        public KartSwitch LookedAtSwitch { get; private set; }
+
+        /// <summary>The switch, button or kart the player looks at, with or without a piece in the hands.</summary>
+        public Usable LookedAtUsable { get; private set; }
 
         /// <summary>Where the carried piece would go, and whether it may.</summary>
         public GridCell TargetCell { get; private set; }
         public int TargetTurns { get; private set; }
         public BuildRefusal TargetRefusal { get; private set; }
+
+        /// <summary>Whether the carried piece may be laid down in front of the player.</summary>
+        public BuildRefusal PutDownRefusal { get; private set; }
 
         void OnEnable()
         {
@@ -59,24 +68,32 @@ namespace TrackTycoon.Player
             map.Enable();
         }
 
-        void OnDisable() => map?.Disable();
+        void OnDisable()
+        {
+            map?.Disable();
+            LookedAtPiece = null;
+            LookedAtUsable = null;
+            Carried = null;
+            ShowPreview();
+        }
 
         // After the player has moved and looked around in this frame.
         void LateUpdate()
         {
             Look();
-            if (LookedAtSwitch != null)
+            bool used = HandsAreFree && use.WasPressedThisFrame();
+            if (LookedAtUsable != null)
             {
-                if (use.WasPressedThisFrame())
+                if (used)
                 {
-                    site.RequestToggleKarts();
+                    LookedAtUsable.Use(PlayerNumber);
                 }
             }
             else if (Carried != null)
             {
                 Carry();
             }
-            else if (LookedAtPiece != null && use.WasPressedThisFrame())
+            else if (LookedAtPiece != null && used)
             {
                 Take(LookedAtPiece);
             }
@@ -88,13 +105,13 @@ namespace TrackTycoon.Player
         {
             Carried = site.CarriedBy(PlayerNumber);
             LookedAtPiece = null;
-            LookedAtSwitch = null;
+            LookedAtUsable = null;
             if (!Physics.Raycast(eyes.position, eyes.forward, out RaycastHit hit, site.Settings.TakeReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 return;
             }
 
-            LookedAtSwitch = hit.collider.GetComponentInParent<KartSwitch>();
+            LookedAtUsable = hit.collider.GetComponentInParent<Usable>();
             if (Carried == null)
             {
                 LookedAtPiece = hit.collider.GetComponentInParent<TrackPiece>();
@@ -120,12 +137,13 @@ namespace TrackTycoon.Player
 
         void Carry()
         {
-            if (rotate.WasPressedThisFrame())
+            int before = TargetTurns;
+            if (HandsAreFree && rotate.WasPressedThisFrame())
             {
                 TargetTurns = QuarterTurns.Normalize(TargetTurns + 1);
             }
 
-            float wheel = rotateWheel.WasPerformedThisFrame() ? rotateWheel.ReadValue<float>() : 0f;
+            float wheel = HandsAreFree && rotateWheel.WasPerformedThisFrame() ? rotateWheel.ReadValue<float>() : 0f;
             if (wheel != 0f)
             {
                 TargetTurns = QuarterTurns.Normalize(TargetTurns + (wheel > 0f ? 1 : -1));
@@ -133,6 +151,13 @@ namespace TrackTycoon.Player
 
             Aim();
             HoldInHands();
+            PutDownRefusal = site.CanPutDown(PlayerNumber, PutDownPosition(), transform.eulerAngles.y);
+            // A piece that turned in this very frame has not been seen in its new direction yet.
+            if (!HandsAreFree || TargetTurns != before)
+            {
+                return;
+            }
+
             bool done = use.WasPressedThisFrame()
                 ? site.RequestFit(PlayerNumber, TargetCell, TargetTurns) == BuildRefusal.None
                 : putDown.WasPressedThisFrame()
@@ -164,6 +189,8 @@ namespace TrackTycoon.Player
             Carried.transform.localPosition = -(rotation * site.KitMiddle(Carried.Type));
         }
 
+        bool HandsAreFree => !NeedsLockedCursor || Cursor.lockState == CursorLockMode.Locked;
+
         int ViewTurns => Mathf.RoundToInt(Mathf.DeltaAngle(site.transform.eulerAngles.y, eyes.eulerAngles.y) / 90f);
 
         Vector3 PutDownPosition()
@@ -191,7 +218,7 @@ namespace TrackTycoon.Player
                 return;
             }
 
-            preview.SetActive(LookedAtSwitch == null);
+            preview.SetActive(LookedAtUsable == null);
             preview.transform.localPosition = new Vector3(TargetCell.X * TrackGrid.CellSize, PreviewLift, TargetCell.Z * TrackGrid.CellSize);
             preview.transform.localRotation = Quaternion.Euler(0f, TargetTurns * 90f, 0f);
             Material material = TargetRefusal == BuildRefusal.None ? allowedPreview : refusedPreview;

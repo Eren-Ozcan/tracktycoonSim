@@ -1,0 +1,103 @@
+using TrackTycoon.Core.Building;
+using TrackTycoon.Core.Day;
+using TrackTycoon.Core.Karts;
+using TrackTycoon.Gameplay.Karts;
+using UnityEngine;
+
+namespace TrackTycoon.Gameplay.Day
+{
+    /// <summary>
+    /// The kart a player may drive in the evening. Decides who sits in it; the rider only sends pedal and
+    /// steering input. It goes back to its parking spot before the day opens.
+    /// </summary>
+    [RequireComponent(typeof(Kart))]
+    public sealed class RideableKart : Usable
+    {
+        const int Nobody = -1;
+        const float TippedOver = 0.4f;
+        const float SecondsOnItsSide = 1.5f;
+        const float FallenBelow = -2f;
+
+        [SerializeField] DayManager day;
+        [Tooltip("Where the rider's eyes are.")]
+        [SerializeField] Transform seat;
+
+        Kart kart;
+        KartInput input;
+        Vector3 parkedPosition;
+        Quaternion parkedRotation;
+        float tippedSeconds;
+
+        public int Rider { get; private set; } = Nobody;
+        public bool HasRider => Rider != Nobody;
+        public Transform Seat => seat;
+        public float Speed => kart.ForwardSpeed;
+
+        void Awake()
+        {
+            kart = GetComponent<Kart>();
+            parkedPosition = transform.position;
+            parkedRotation = transform.rotation;
+        }
+
+        public BuildRefusal CanEnter(int player)
+        {
+            if (day.Phase != DayPhase.Evening)
+            {
+                return BuildRefusal.DayIsOpen;
+            }
+
+            if (HasRider)
+            {
+                return BuildRefusal.KartInUse;
+            }
+
+            return day.Site.CarriedBy(player) != null ? BuildRefusal.HandsFull : BuildRefusal.None;
+        }
+
+        public override void Use(int player)
+        {
+            if (CanEnter(player) == BuildRefusal.None)
+            {
+                Rider = player;
+            }
+        }
+
+        public void RequestDrive(int player, KartInput wanted)
+        {
+            if (player == Rider)
+            {
+                input = wanted;
+            }
+        }
+
+        public void RequestExit(int player)
+        {
+            if (player == Rider)
+            {
+                Rider = Nobody;
+                input = default;
+            }
+        }
+
+        public void ReturnToParking() => kart.Teleport(parkedPosition, parkedRotation);
+
+        void FixedUpdate()
+        {
+            kart.Drive(input);
+            if (kart.Position.y < FallenBelow)
+            {
+                ReturnToParking();
+            }
+
+            tippedSeconds = transform.up.y < TippedOver ? tippedSeconds + Time.fixedDeltaTime : 0f;
+            if (tippedSeconds > SecondsOnItsSide)
+            {
+                Vector3 heading = Vector3.ProjectOnPlane(kart.Forward, Vector3.up);
+                heading = heading.sqrMagnitude > 0.01f ? heading : Vector3.forward;
+                kart.Teleport(kart.Position + Vector3.up * 0.3f, Quaternion.LookRotation(heading));
+                tippedSeconds = 0f;
+            }
+        }
+    }
+}

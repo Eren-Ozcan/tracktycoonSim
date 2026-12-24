@@ -1,30 +1,44 @@
+using TrackTycoon.Core.Day;
+using TrackTycoon.Gameplay.Day;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Building
 {
-    /// <summary>A switch on the lot that starts and stops the karts. Stands in for the day cycle until Step 4.</summary>
-    public sealed class KartSwitch : MonoBehaviour
+    /// <summary>The switch on the lot that opens the day and closes it early.</summary>
+    public sealed class KartSwitch : Usable
     {
-        [SerializeField] BuildSite site;
+        [SerializeField] DayManager day;
         [SerializeField] Transform lever;
         [SerializeField] float leverAngle = 35f;
 
-        public BuildSite Site => site;
+        public DayManager Day => day;
 
         void Start()
         {
-            site.RoadChanged += Refresh;
+            day.PhaseChanged += Refresh;
             Refresh();
         }
 
         void OnDestroy()
         {
-            if (site != null)
+            if (day != null)
             {
-                site.RoadChanged -= Refresh;
+                day.PhaseChanged -= Refresh;
             }
         }
 
-        void Refresh() => lever.localRotation = Quaternion.Euler(site.KartsAreDriving ? leverAngle : -leverAngle, 0f, 0f);
+        public override void Use(int player)
+        {
+            if (day.Phase == DayPhase.Evening)
+            {
+                day.RequestOpen();
+            }
+            else
+            {
+                day.RequestClose();
+            }
+        }
+
+        void Refresh() => lever.localRotation = Quaternion.Euler(day.Phase == DayPhase.Open ? leverAngle : -leverAngle, 0f, 0f);
     }
 }
