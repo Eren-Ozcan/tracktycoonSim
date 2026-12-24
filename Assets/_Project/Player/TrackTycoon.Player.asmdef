@@ -3,7 +3,9 @@
     "rootNamespace": "TrackTycoon.Player",
     "references": [
         "TrackTycoon.Core",
-        "Unity.InputSystem"
+        "TrackTycoon.Gameplay",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

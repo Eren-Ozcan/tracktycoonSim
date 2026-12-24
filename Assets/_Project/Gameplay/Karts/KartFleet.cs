@@ -22,6 +22,8 @@ namespace TrackTycoon.Gameplay.Karts
 
         [SerializeField] Kart kartPrefab;
         [SerializeField, Min(0)] int kartCount = 5;
+        [Tooltip("Off when something else decides when the karts drive.")]
+        [SerializeField] bool openOnStart = true;
 
         readonly List<Kart> karts = new List<Kart>();
         readonly List<KartDriver> drivers = new List<KartDriver>();
@@ -41,11 +43,13 @@ namespace TrackTycoon.Gameplay.Karts
 
         void Start()
         {
-            if (!IsOpen)
+            if (openOnStart && !IsOpen)
             {
-                Open(kartCount);
+                Open();
             }
         }
+
+        public bool Open() => Open(kartCount);
 
         /// <summary>Works out the racing line and puts karts on it. Does nothing when the track is not one closed lap.</summary>
         public bool Open(int count)
@@ -59,6 +63,8 @@ namespace TrackTycoon.Gameplay.Karts
                 return false;
             }
 
+            // Pieces may have been fitted since the last physics step, and karts look for the road below them.
+            Physics.SyncTransforms();
             settings = kartPrefab.Settings;
             Line = new RacingLine(pieces, report);
             traffic = new TrafficDirector(Line, settings.Specs, settings.Driver);
