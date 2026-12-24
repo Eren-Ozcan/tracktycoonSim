@@ -76,3 +76,18 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
   without progress, it is put on the nearest free stretch at or behind its place, never ahead.
 - `KartFleet` is the only class that places, drives and rescues AI karts, which keeps it ready for co-op.
 - All numbers are in `Assets/_Project/Data/KartSettings.asset`.
+
+### D-007 (2026-12-24) How the track is built by hand. Status: accepted
+- Context: PIPELINE.md Step 3. The user approved the plan and "fit anywhere that is free", and asked for
+  carrying to work like in Fast Food Simulator, where one hand-sized object at a time is held in front of
+  the player and put where they look. That game has nothing of 4 to 12 m that is carried.
+- Loose and carried pieces are hand-sized kits, the same size on the ground and in the hands. A kit becomes
+  full-size road when it is fitted. This reading of the user's answer was made by Claude and is to be judged
+  in play; the size is `kitScale` in `Assets/_Project/Data/BuildSettings.asset`.
+- While a piece is carried, a full-size preview shows where it would go: green when allowed, red when not.
+  Nothing is fitted without a click. Refused: another piece there, a kit lying there, outside the lot, or
+  karts driving. A piece that joins nothing may be fitted; open ends get a red marker.
+- Controls: left button takes, fits and removes; R and the wheel turn; right button puts down.
+- `TrackSite` (Core) holds the rules and who carries what, by player number. `BuildSite` is the only class
+  that moves pieces; the player's `Builder` only sends requests, ready for co-op.
+- Until Step 4 a switch on the lot starts the karts on a closed lap and locks the road.
