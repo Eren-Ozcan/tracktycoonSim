@@ -91,3 +91,19 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
 - `TrackSite` (Core) holds the rules and who carries what, by player number. `BuildSite` is the only class
   that moves pieces; the player's `Builder` only sends requests, ready for co-op.
 - Until Step 4 a switch on the lot starts the karts on a closed lap and locks the road.
+
+### D-008 (2026-12-24) How a day runs. Status: draft, made by Claude overnight, waits for the user's play test
+- Context: PIPELINE.md Step 4, written while the user was away. Every choice here can be changed.
+- Phases: evening, open, closing. The switch on the lot opens the day, and only when the track is one closed
+  lap, nobody carries a piece and nobody sits in the kart. The road is locked until the evening.
+- The day closes when its time is up, or earlier at the switch. Karts that are out always finish their
+  session first; then the evening begins. The evening has no timer and lasts until the player opens the
+  next day.
+- Ordering: a board on the lot, one button for each piece. A truck brings the order the next evening. Pieces
+  are free until Step 5 adds money.
+- One parked kart can be driven by the player in the evening only. It returns to its place when the day
+  opens or when it falls, and rights itself when it lies on its side.
+- `DayCycle` (Core) holds the rules, `DayManager` is the only class that changes the phase and the orders.
+  Day length, laps per session, the break and the truck's capacity are in
+  `Assets/_Project/Data/DaySettings.asset`: 240 s, 3 laps, 10 s and 8 pieces, all draft values.
+- Supersedes the last line of D-007: the switch now opens and closes the day.
