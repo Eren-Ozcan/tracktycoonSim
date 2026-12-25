@@ -48,6 +48,7 @@ Never edit VISION.md without the user's approval; update this summary in the sam
 - `Assets/_Project/Core`: `TrackTycoon.Core`, motordan bağımsız kurallar (`noEngineReferences`). `UnityEngine` kullanılamaz.
 - `Assets/_Project/Gameplay`: `TrackTycoon.Gameplay`, MonoBehaviour ve ScriptableObject; Core'a bağlı.
 - `Assets/_Project/Player`: `TrackTycoon.Player`, birinci şahıs kontrol, `Builder` (oyuncunun elleri, yalnız istek gönderir), `KartRider` (karta binme), `BuildHud` ve `DayHud`; Core, Gameplay ve Input System'e bağlı.
+- `Assets/_Project/Player/Screens`: ana menü, duraklatma, sipariş ve ayar ekranları (UI Toolkit, kodla kurulur; stil `Screens/Screens.uss`). `Player/Settings`: tuşlar, çözünürlük, ayar dosyası.
 - `Assets/_Project/Data`: denge ve fiyat ScriptableObject varlıkları.
 - `Assets/_Project/Core/Track`: ızgara, parça şekilleri, `TrackValidator` (tek kapalı tur denetimi). Ölçüler `TrackGrid` içinde.
 - `Assets/_Project/Gameplay/Track`: `TrackPiece` (yeri kendi yerel transform'undan okunur), `TrackLayout` (parçaların üst nesnesi).
@@ -57,15 +58,23 @@ Never edit VISION.md without the user's approval; update this summary in the sam
 - `Assets/_Project/Gameplay/Building`: `BuildSite` (oyunda pisti değiştiren tek sınıf), açık uç işaretleri, günü açıp kapatan `KartSwitch`, `BuildSettings`. Oyuncunun tıklayıp kullandığı her şey `Gameplay/Usable.cs` sınıfından türer.
 - `Assets/_Project/Core/Day`: `DayCycle`, gündüz ve akşam kuralları, sipariş listesi.
 - `Assets/_Project/Gameplay/Day`: `DayManager` (gün evresini ve siparişi değiştiren tek sınıf), sipariş panosu, kamyon, oyuncunun akşam sürdüğü `RideableKart`, `DaySettings`.
-- `Assets/_Project/Editor`: `TrackTycoon.Editor`. Menü "Track Tycoon": Track Builder penceresi ve gri kutu parça üretici.
+- `Assets/_Project/Core/Business`, `Gameplay/Business`: müşteriler, bilet ve para; tek yetkili `LotBusiness`.
+- `Assets/_Project/Core/Workshop`, `Gameplay/Workshop`: yakıt, hasar, aletler ve halat; tek yetkili `LotWorkshop`. Bariyerler `Building` altında.
+- `Assets/_Project/Core/Session`, `Gameplay/Session`: oda ve co-op. `LotSession` odayı açar, `LotLink` her isteği odayı kuranda yeniden denetler, `LotMirror` arsayı misafire yansıtır, taşıma yalnız `SessionTransport` içinde seçilir.
+- `Assets/_Project/Core/Saving`, `Gameplay/Saving`: sürüm numaralı kayıt (`LotSave`), denetimi (`LotSaveCheck`), dosyaları (`SaveStore`) ve ne zaman kaydedileceği (`LotKeeper`).
+- `Assets/_Project/Texts/Resources/Texts`: bütün oyun metinleri, `tr.json` ve `en.json`. Kod metni yazmaz, adıyla ister (`GameText`, tabelada `LocalizedText`).
+- `Assets/_Project/Art/LowPoly`, `Prefabs/LowPoly`: low-poly set; gri prefab'ların yalnız görüntüsü değişen türevleri. `Art/Runtime` (`TrackTycoon.Visuals`) ve `Art/Editor` onun ışığı ve üretimi. Blender betikleri `Tools/Blender`.
+- `Assets/_Project/Editor`: `TrackTycoon.Editor`. Menü "Track Tycoon": Track Builder penceresi, gri kutu parça üretici ve low-poly arsa üretici.
 - `Assets/_Project/Prefabs/Track`: parça prefab'ları; `Visual` ve `Collision` ayrı çocuklar. Mesh'ler `Art/Greybox` altında.
-- `Assets/_Project/Scenes/Lot.unity`: gri kutu arsa; build ayarlarındaki tek sahne.
+- `Assets/_Project/Scenes/Lot.unity`: ilk adımın gri kutu arsası; hareket testleri kullanır.
+- `Assets/_Project/Scenes/MainMenu.unity`: oyunun ilk sahnesi, ana menü.
+- `Assets/_Project/Scenes/LowPolyLot.unity`: menünün açtığı arsa. Elle düzenlenmez: `BuildLot` değişir, sonra sırayla "Track Tycoon/Build Low-poly Lot" ve "Track Tycoon/Build Menu Background" çalıştırılır.
 - `Assets/_Project/Scenes/TrackSample.unity`: altı parça tipinin hepsini kullanan örnek kapalı pist.
 - `Assets/_Project/Scenes/KartTracks.unity`: beş test pisti, her birinde beş yapay zekâ kart.
-- `Assets/_Project/Scenes/BuildLot.unity`: boş arsa, parça paketleri, şalter, sipariş panosu, kamyon ve oyuncunun kartı; elle inşaat ve gün döngüsü burada denenir.
-- `Assets/_Project/Tests/EditMode`: `TrackTycoon.Tests.EditMode`, NUnit testleri (kurallar).
-- `Assets/_Project/Tests/PlayMode`: `TrackTycoon.Tests.PlayMode`, sahnede sahte girdiyle oyuncu, inşaat ve gün testleri (ortak taban `LotTest`), gerçek fizikle kart testleri (hızlandırılmış zaman, toplam yaklaşık 8 dk).
-- Ağ kütüphanesi: `docs/DECISIONS.md` D-003. Adım 6'ya kadar kurulmaz.
+- `Assets/_Project/Scenes/BuildLot.unity`: boş arsa, parça paketleri, şalter, sipariş panosu, kamyon ve oyuncunun kartı; elle inşaat ve gün döngüsü burada denenir. `LowPolyLot` bundan üretilir; oyunun build'ine girmez.
+- `Assets/_Project/Tests/EditMode`: `TrackTycoon.Tests.EditMode`, NUnit testleri (kurallar, sahne ve varlık denetimleri).
+- `Assets/_Project/Tests/PlayMode`: `TrackTycoon.Tests.PlayMode`, sahnede sahte girdiyle oyuncu, inşaat ve gün testleri (ortak taban `LotTest`), gerçek fizikle kart testleri (hızlandırılmış zaman, toplam yaklaşık 13 dk). `CoopProbe` ve `RestartProbe` iki ayrı süreç ister, tek başına atlanır.
+- Ağ: Netcode for GameObjects 2.14.0, `docs/DECISIONS.md` D-003 ve D-012. Steam taşıması henüz yok.
 
 ## Komutlar
 
