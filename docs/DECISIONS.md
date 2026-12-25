@@ -202,6 +202,10 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
 - An empty tank or no strength left breaks a kart down. It limps to the right edge of the road, on a straight when
   one is near, its rider gets out and goes home unhappy ("Kart bozuldu"), and the others pass on its left. It stays
   there, also overnight, until a player tows it.
+- Every kart that waits like this smokes, broken or out of fuel, so it is seen from the other end of the lot. The
+  smoke stops while the kart is on the rope. Decided by the user on 2026-12-25.
+- A full tank lasts for two sessions on every test track: `TankMetres` is 1500, and two sessions on the biggest one
+  are about 1420 m. The user chose two sessions on 2026-12-25; it was 900 before.
 - One fuel can, one toolbox and one tow rope hang on a board beside the garage. A player holds one thing: a piece, a
   barrier or a tool. A tool goes back only to its hook, so it can never lie on the road.
 - Filling and repairing take time, not money: click the parked kart with the tool in the hands and stay beside it.
@@ -249,3 +253,11 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
   game has what the prefab file says. Two files said 0. They are saved now, and a test reads the files.
 - Left out, as notes: gamepad, volume and graphics quality, Steam Cloud, several saved lots, saving by the clock,
   remembering the last address.
+
+### D-015 (2026-12-25) A new game opens the low-poly lot. Status: accepted by the user
+- `SessionSettings.lotScene` and the build list name `LowPolyLot`. `BuildLot` stays in the project as the grey lot for
+  trying things and as the source of `LowPolyLot`; it is not part of a built game.
+- This ends D-009: Step 9 has begun, and the set is in the project again.
+- `LowPolyLot` is never edited by hand. Change `BuildLot`, then run "Track Tycoon/Build Low-poly Lot" and after it
+  "Track Tycoon/Build Menu Background".
+- Open: how smoothly it runs on the target computer. No game has been built and measured yet.
