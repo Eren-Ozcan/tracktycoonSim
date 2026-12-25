@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: WorkshopSettings
   m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.Workshop.WorkshopSettings
   tuning:
-    TankMetres: 900
+    TankMetres: 1500
     LowFuel: 0.25
     RefuelSeconds: 4
     RepairSeconds: 6

@@ -5,6 +5,7 @@ using TrackTycoon.Core.Track;
 using TrackTycoon.Core.Workshop;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Business;
+using TrackTycoon.Gameplay.Day;
 using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Workshop;
 using UnityEditor;
@@ -28,10 +29,11 @@ namespace TrackTycoon.Tests
         }
 
         [Test]
-        public void FullTank_LastsForMoreThanOneSession()
+        public void FullTank_LastsForTwoSessions()
         {
-            var longest = 3f * 240f;
-            Assert.That(Tuning.TankMetres, Is.GreaterThan(longest), "Three laps of the biggest test track.");
+            const float BiggestTestTrack = 240f;
+            int laps = AssetDatabase.LoadAssetAtPath<DaySettings>("Assets/_Project/Data/DaySettings.asset").Tuning.SessionLaps;
+            Assert.That(Tuning.TankMetres, Is.GreaterThan(2 * laps * BiggestTestTrack));
             Assert.That(Tuning.LowFuel, Is.GreaterThan(0f).And.LessThan(1f));
         }
 
