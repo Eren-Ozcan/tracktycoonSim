@@ -158,7 +158,7 @@ namespace TrackTycoon.Player.Screens
                 panel.AddToClassList("panel");
                 shade.Add(panel);
                 top.Build(panel);
-                shade.Add("hint", GameText.Of("ui.hint"));
+                shade.Add("hint", GameText.Of(CanClose(top) ? "ui.hint-back" : "ui.hint"));
                 FocusOn(panel, top.Focus);
             }
 

@@ -7,7 +7,8 @@
   "ui.loading": "Yükleniyor...",
   "ui.percent": "%{0}",
   "ui.seconds-left": "{0} saniye",
-  "ui.hint": "Ok tuşları: gez   |   Enter: seç   |   Esc: geri",
+  "ui.hint": "Ok tuşları: gez   |   Enter: seç",
+  "ui.hint-back": "Ok tuşları: gez   |   Enter: seç   |   Esc: geri",
 
   "menu.continue": "Devam et",
   "menu.saved": "Sırada {0}. gün, kasa {1}, son kayıt {2}",

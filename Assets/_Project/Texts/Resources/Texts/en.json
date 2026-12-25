@@ -7,7 +7,8 @@
   "ui.loading": "Loading...",
   "ui.percent": "{0}%",
   "ui.seconds-left": "{0} seconds",
-  "ui.hint": "Arrow keys: move   |   Enter: select   |   Esc: back",
+  "ui.hint": "Arrow keys: move   |   Enter: select",
+  "ui.hint-back": "Arrow keys: move   |   Enter: select   |   Esc: back",
 
   "menu.continue": "Continue",
   "menu.saved": "Next is day {0}, {1} in the till, saved {2}",

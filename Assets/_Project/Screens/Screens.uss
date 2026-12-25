@@ -1,10 +1,14 @@
-/* Sizes are for a screen of 1920 x 1080 and shrink with it. */
+/*
+ * Sizes are for a screen of 1920 x 1080 and shrink with it.
+ * The colours are those of the things on the lot: board and ink of its signs, cream and yellow of its paint.
+ * LowPolyHud gives the lines over the lot the same board and letters.
+ */
 
 .shade {
     flex-grow: 1;
     align-items: center;
     justify-content: center;
-    background-color: rgba(12, 16, 22, 0.82);
+    background-color: rgba(18, 23, 27, 0.55);
     padding-top: 24px;
     padding-bottom: 70px;
 }
@@ -12,13 +16,18 @@
 .panel {
     width: 1040px;
     max-height: 100%;
-    padding: 28px 44px 28px 44px;
-    background-color: rgb(30, 37, 48);
+    padding: 42px 44px 26px 44px;
+    background-color: rgb(38, 48, 54);
     border-radius: 14px;
+    /* A strip of the start line along the upper edge. */
+    background-image: url("Chequer.png");
+    background-size: 20px 20px;
+    background-position: left top;
+    background-repeat: repeat no-repeat;
 }
 
 Label {
-    color: rgb(238, 242, 247);
+    color: rgb(245, 236, 216);
     white-space: normal;
     padding: 0;
     margin: 0;
@@ -40,7 +49,7 @@ Label {
 .section {
     font-size: 27px;
     -unity-font-style: bold;
-    color: rgb(255, 196, 92);
+    color: rgb(245, 184, 61);
     margin-top: 16px;
     margin-bottom: 4px;
 }
@@ -52,23 +61,24 @@ Label {
 
 .small {
     font-size: 23px;
-    color: rgb(190, 200, 214);
+    color: rgb(207, 201, 184);
     margin: 4px 8px 10px 8px;
 }
 
 .reason {
     font-size: 27px;
-    color: rgb(255, 176, 120);
+    color: rgb(255, 170, 122);
     margin-bottom: 12px;
 }
 
 .hint {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 26px;
+    align-self: center;
+    bottom: 14px;
     font-size: 23px;
-    color: rgb(190, 200, 214);
+    padding: 6px 22px 6px 22px;
+    background-color: rgb(38, 48, 54);
+    border-radius: 9px;
     -unity-text-align: middle-center;
 }
 
@@ -97,13 +107,13 @@ Label {
 
 .scroll .unity-base-slider__tracker {
     border-width: 0;
-    background-color: rgb(40, 48, 61);
+    background-color: rgb(28, 35, 40);
     border-radius: 7px;
 }
 
 .scroll .unity-base-slider__dragger {
     border-width: 0;
-    background-color: rgb(110, 128, 155);
+    background-color: rgb(140, 152, 158);
     border-radius: 7px;
 }
 
@@ -132,28 +142,29 @@ Label {
 .note {
     font-size: 23px;
     width: 330px;
-    color: rgb(190, 200, 214);
+    color: rgb(207, 201, 184);
     margin-right: 12px;
 }
 
-/* The focus is shown by a border and by a brighter ground, so it does not hang on one colour alone. */
+/* The focus turns dark ground with light letters into light ground with dark ones, so it does not hang on a colour. */
 .control {
     border-width: 4px;
     border-color: rgba(0, 0, 0, 0);
     border-radius: 9px;
-    background-color: rgb(52, 63, 80);
-    color: rgb(238, 242, 247);
+    background-color: rgb(62, 78, 87);
+    color: rgb(245, 236, 216);
     font-size: 28px;
     margin: 5px 0 5px 0;
 }
 
 .control:hover {
-    background-color: rgb(66, 80, 101);
+    background-color: rgb(78, 97, 108);
 }
 
 .control:focus {
-    border-color: rgb(255, 196, 92);
-    background-color: rgb(74, 90, 114);
+    border-color: rgb(255, 240, 208);
+    background-color: rgb(245, 184, 61);
+    color: rgb(35, 37, 43);
 }
 
 .control:disabled {
@@ -168,13 +179,17 @@ Label {
 }
 
 .button:active {
-    background-color: rgb(94, 113, 142);
+    background-color: rgb(224, 154, 32);
 }
 
 /* Can have the focus, but does nothing now; what is written beside it says why. */
 .quiet, .quiet:hover, .quiet:focus, .quiet:active {
-    color: rgb(160, 170, 185);
-    background-color: rgb(40, 48, 61);
+    color: rgb(176, 174, 160);
+    background-color: rgb(46, 58, 65);
+}
+
+.quiet:focus {
+    border-color: rgb(245, 184, 61);
 }
 
 .key {
@@ -185,8 +200,10 @@ Label {
     width: 190px;
 }
 
-.listening {
-    border-color: rgb(120, 200, 255);
+.listening, .listening:focus {
+    border-color: rgb(245, 184, 61);
+    background-color: rgb(28, 35, 40);
+    color: rgb(245, 236, 216);
     font-size: 22px;
     padding: 6px 4px 6px 4px;
 }
@@ -206,6 +223,10 @@ Label {
     -unity-text-align: middle-center;
 }
 
+.choice:focus > .choice-value, .choice:focus > .arrow {
+    color: rgb(35, 37, 43);
+}
+
 .arrow {
     width: 54px;
     height: 46px;
@@ -213,22 +234,34 @@ Label {
     padding: 0 0 4px 0;
     border-width: 0;
     font-size: 34px;
-    color: rgb(238, 242, 247);
+    color: rgb(245, 236, 216);
     background-color: rgba(0, 0, 0, 0);
 }
 
 .arrow:hover {
-    background-color: rgb(94, 113, 142);
+    background-color: rgba(18, 23, 27, 0.3);
 }
 
 .field {
     min-height: 60px;
 }
 
+/* Typing goes on in it, so its ground stays dark. */
+.field:focus {
+    border-color: rgb(245, 184, 61);
+    background-color: rgb(28, 35, 40);
+}
+
+/* Without this the place where one types is black on black. */
+.field > #unity-text-input, .field .unity-text-element {
+    --unity-cursor-color: rgb(245, 184, 61);
+    --unity-selection-color: rgba(245, 184, 61, 0.35);
+}
+
 .field > #unity-text-input {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
-    color: rgb(238, 242, 247);
+    color: rgb(245, 236, 216);
     font-size: 30px;
     padding: 4px 12px 4px 12px;
 }
@@ -240,10 +273,12 @@ Label {
     max-width: 1500px;
     font-size: 30px;
     padding: 10px 26px 10px 26px;
-    background-color: rgba(12, 16, 22, 0.78);
+    background-color: rgba(38, 48, 54, 0.94);
     border-radius: 9px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
     border-left-width: 8px;
-    border-left-color: rgb(255, 196, 92);
+    border-left-color: rgb(245, 184, 61);
 }
 
 .notice {
@@ -253,7 +288,7 @@ Label {
     max-width: 400px;
     font-size: 26px;
     padding: 8px 20px 8px 20px;
-    background-color: rgba(12, 16, 22, 0.78);
+    background-color: rgba(38, 48, 54, 0.94);
     border-radius: 9px;
 }
 
