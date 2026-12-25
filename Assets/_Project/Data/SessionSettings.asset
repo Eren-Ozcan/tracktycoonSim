@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 64bbfbda9c0f5e6429b573d1cad5c920, type: 3}
   m_Name: SessionSettings
   m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.Session.SessionSettings
-  lotScene: BuildLot
+  lotScene: LowPolyLot
   menuScene: MainMenu
   maxPlayers: 4
   port: 7777

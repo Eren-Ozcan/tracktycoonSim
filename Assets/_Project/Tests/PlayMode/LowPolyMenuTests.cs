@@ -9,8 +9,6 @@ using TrackTycoon.Gameplay.Session;
 using TrackTycoon.Gameplay.Texts;
 using TrackTycoon.Player;
 using TrackTycoon.Player.Screens;
-using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -19,8 +17,7 @@ using Object = UnityEngine.Object;
 namespace TrackTycoon.Tests
 {
     /// <summary>
-    /// The low-poly lot behind the main menu. The game itself still opens the lot that its settings name, so the menu
-    /// is given a copy of them here; the asset and the build list stay as they are.
+    /// The lot that a new game opens from the main menu, played until it is saved and opened again.
     /// </summary>
     public class LowPolyMenuTests : LotTest
     {
@@ -28,30 +25,7 @@ namespace TrackTycoon.Tests
 
         protected override string ScenePath => $"Assets/_Project/Scenes/{LotScene}.unity";
 
-        /// <summary>Finds the low-poly lot although it is not in the build list.</summary>
-        sealed class ScenesOfThisTest : SceneManagerAPI
-        {
-            readonly string path;
-
-            public ScenesOfThisTest(string path)
-            {
-                this.path = path;
-            }
-
-            protected override AsyncOperation LoadSceneAsyncByNameOrIndex(string sceneName, int sceneBuildIndex, LoadSceneParameters parameters, bool mustCompleteNextFrame)
-            {
-                if (sceneName != LotScene)
-                {
-                    return base.LoadSceneAsyncByNameOrIndex(sceneName, sceneBuildIndex, parameters, mustCompleteNextFrame);
-                }
-
-                EditorSceneManager.LoadSceneInPlayMode(path, parameters);
-                return null;
-            }
-        }
-
         Fingers fingers;
-        SessionSettings copy;
 
         [UnitySetUp]
         public IEnumerator OpenTheMenu()
@@ -60,7 +34,6 @@ namespace TrackTycoon.Tests
             TestFolder.UseNew();
             session.Close();
             yield return null;
-            SceneManagerAPI.overrideAPI = new ScenesOfThisTest(ScenePath);
             yield return SceneManager.LoadSceneAsync("MainMenu");
             yield return WaitForTheMenu();
         }
@@ -74,8 +47,6 @@ namespace TrackTycoon.Tests
             }
 
             yield return null;
-            SceneManagerAPI.overrideAPI = null;
-            Object.Destroy(copy);
             // Leaves no screens behind that would listen to the next test's keys.
             yield return SceneManager.LoadSceneAsync("MainMenu");
             yield return null;
@@ -85,18 +56,6 @@ namespace TrackTycoon.Tests
         IEnumerator WaitForTheMenu()
         {
             yield return Fingers.Until(() => Object.FindFirstObjectByType<MainMenu>() != null, "The menu never came.");
-            var menu = new SerializedObject(Object.FindFirstObjectByType<MainMenu>());
-            SerializedProperty settings = menu.FindProperty("settings");
-            if (copy == null)
-            {
-                copy = Object.Instantiate((SessionSettings)settings.objectReferenceValue);
-                var changed = new SerializedObject(copy);
-                changed.FindProperty("lotScene").stringValue = LotScene;
-                changed.ApplyModifiedPropertiesWithoutUndo();
-            }
-
-            settings.objectReferenceValue = copy;
-            menu.ApplyModifiedPropertiesWithoutUndo();
             yield return null;
             yield return null;
         }

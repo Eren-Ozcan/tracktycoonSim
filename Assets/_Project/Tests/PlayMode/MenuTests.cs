@@ -140,7 +140,7 @@ namespace TrackTycoon.Tests
 
             // Also when somebody gets past the menu.
             SessionRequest.Next = SessionRequest.Alone().FromMenu();
-            yield return SceneManager.LoadSceneAsync("BuildLot");
+            yield return SceneManager.LoadSceneAsync(Lots.LotScene);
             yield return WaitForTheMenu();
             Assert.That(Fingers.Text, Does.Contain(GameText.Of(text == "broken" ? SessionEnd.SaveDamaged : SessionEnd.SaveNewer)));
             Assert.That(File.ReadAllText(SaveFile), Is.EqualTo(text));
