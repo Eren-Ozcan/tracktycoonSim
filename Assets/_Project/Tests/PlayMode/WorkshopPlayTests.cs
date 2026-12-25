@@ -98,7 +98,10 @@ namespace TrackTycoon.Tests
                 yield return ServeOneCustomer(kart: 0);
                 Customer rider = business.In(CustomerState.Seated).Single();
                 yield return WaitForSession();
+                ParticleSystem smoke = day.Fleet.Find(0).GetComponentInChildren<ParticleSystem>(true);
+                Assert.That(smoke.isEmitting, Is.False, "Only a kart that waits for help smokes.");
                 yield return Until(() => Workshop[0].Place == KartPlace.Stranded, 90f, "The kart never came to rest.");
+                yield return Until(() => smoke.isEmitting, 1f, "Nobody sees from afar that it ran dry.");
                 yield return Until(() => !day.Fleet.IsOpen, 10f, "The session never ended.");
                 Assert.That(rider.Verdict.Value.Complaint, Is.EqualTo(Complaint.BrokeDown));
                 Assert.That(day.Phase, Is.EqualTo(DayPhase.Open), "The day goes on.");
@@ -117,9 +120,12 @@ namespace TrackTycoon.Tests
                 yield return Use(HookOf(ToolKind.TowRope), HookOf(ToolKind.TowRope).transform.position);
                 yield return TowTo(kart, new Vector3(20f, 0f, -22f));
                 Assert.That(Vector3.Distance(kart.transform.position, builder.transform.position), Is.EqualTo(tuning.RopeLength).Within(0.3f));
+                Assert.That(smoke.isEmitting, Is.False, "Somebody looks after it now.");
 
                 yield return Click(mouse.rightButton);
                 Assert.That(Workshop[0].Place, Is.EqualTo(KartPlace.Stranded), "It can be left anywhere.");
+                yield return null;
+                Assert.That(smoke.isEmitting, Is.True, "It waits again.");
                 yield return TowTo(kart, new Vector3(29f, 0f, -21f));
                 Assert.That(Workshop.CanPark(0, 1), Is.EqualTo(BuildRefusal.NotItsPlace), "That is another kart's place.");
                 yield return Use(PlaceOf(0), PlaceOf(0).transform.position);
