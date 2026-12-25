@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Business;
 using TrackTycoon.Core.Day;
@@ -8,6 +7,7 @@ using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Karts;
+using TrackTycoon.Gameplay.Workshop;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Day
@@ -18,6 +18,7 @@ namespace TrackTycoon.Gameplay.Day
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(BuildSite), typeof(KartFleet), typeof(LotBusiness))]
+    [RequireComponent(typeof(LotWorkshop))]
     public sealed class DayManager : MonoBehaviour
     {
         [SerializeField] DaySettings settings;
@@ -28,6 +29,7 @@ namespace TrackTycoon.Gameplay.Day
         BuildSite site;
         KartFleet fleet;
         LotBusiness business;
+        LotWorkshop workshop;
 
         public event Action PhaseChanged;
 
@@ -36,10 +38,12 @@ namespace TrackTycoon.Gameplay.Day
         public float SecondsLeft => cycle.SecondsLeft;
         public int OrderedCount => cycle.OrderedCount;
         public IReadOnlyList<TrackPieceType> Ordered => cycle.Ordered;
+        public int BarriersOrdered => cycle.BarriersOrdered;
         public int TruckCapacity => settings.Tuning.TruckCapacity;
         public BuildSite Site => site;
         public LotBusiness Business => business;
         public KartFleet Fleet => fleet;
+        public LotWorkshop Workshop => workshop;
         public DeliveryTruck Truck => truck;
 
         void Awake()
@@ -48,17 +52,22 @@ namespace TrackTycoon.Gameplay.Day
             site = GetComponent<BuildSite>();
             fleet = GetComponent<KartFleet>();
             business = GetComponent<LotBusiness>();
+            workshop = GetComponent<LotWorkshop>();
+            workshop.KartStranded += business.Strand;
         }
 
         void Update()
         {
+            // Work in the garage goes on in the evening too.
+            workshop.Tick(Time.deltaTime);
             if (cycle.Phase == DayPhase.Evening)
             {
                 return;
             }
 
             RiderState riders = business.Tick(Time.deltaTime, cycle.Phase == DayPhase.Open);
-            int laps = fleet.IsOpen ? fleet.Drivers.Min(driver => driver.Laps) : 0;
+            // A session is not over while a broken kart still rolls to the edge of the road.
+            int laps = fleet.IsOpen && !fleet.SomeoneLimps ? fleet.LapsOfSlowest : 0;
             DayPhase before = cycle.Phase;
             Apply(cycle.Tick(Time.deltaTime, laps, riders));
             if (cycle.Phase != before)
@@ -118,10 +127,11 @@ namespace TrackTycoon.Gameplay.Day
             return BuildRefusal.None;
         }
 
-        public BuildRefusal CanOrder()
-        {
-            return OrderedCount >= TruckCapacity ? BuildRefusal.TruckFull : business.CanPay(business.Tuning.PiecePrice);
-        }
+        public BuildRefusal CanOrder() => CanOrder(business.Tuning.PiecePrice);
+
+        public BuildRefusal CanOrderBarrier() => CanOrder(workshop.Tuning.BarrierPrice);
+
+        BuildRefusal CanOrder(int price) => OrderedCount >= TruckCapacity ? BuildRefusal.TruckFull : business.CanPay(price);
 
         /// <summary>Pays for a piece that comes with the truck the next evening.</summary>
         public BuildRefusal RequestOrder(TrackPieceType type)
@@ -130,7 +140,20 @@ namespace TrackTycoon.Gameplay.Day
             if (refusal == BuildRefusal.None)
             {
                 cycle.Order(type);
-                business.PayPiece();
+                business.PayForTrack(business.Tuning.PiecePrice);
+            }
+
+            return refusal;
+        }
+
+        /// <summary>Pays for a barrier that comes with the same truck.</summary>
+        public BuildRefusal RequestBarrier()
+        {
+            BuildRefusal refusal = CanOrderBarrier();
+            if (refusal == BuildRefusal.None)
+            {
+                cycle.OrderBarrier();
+                business.PayForTrack(workshop.Tuning.BarrierPrice);
             }
 
             return refusal;
@@ -140,10 +163,10 @@ namespace TrackTycoon.Gameplay.Day
         /// Takes over the host's clock. Only for a copy that follows the host, which has this component switched
         /// off so that its clock never runs. Comes after everything else, so listeners find the whole new state.
         /// </summary>
-        internal void Mirror(int day, DayPhase phase, float secondsLeft, IEnumerable<TrackPieceType> orders, bool isFirst)
+        internal void Mirror(int day, DayPhase phase, float secondsLeft, IEnumerable<TrackPieceType> orders, int barriers, bool isFirst)
         {
             bool isNews = isFirst || phase != cycle.Phase;
-            cycle.Mirror(day, phase, secondsLeft, orders);
+            cycle.Mirror(day, phase, secondsLeft, orders, barriers);
             if (isNews)
             {
                 PhaseChanged?.Invoke();
@@ -166,7 +189,7 @@ namespace TrackTycoon.Gameplay.Day
                 case DayChange.EveningBegan:
                     business.FinishDay();
                     site.Unlock();
-                    truck.Deliver(cycle.TakeDelivery());
+                    truck.Deliver(cycle.TakeDelivery(out int barriers), barriers);
                     break;
             }
         }

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Track;
+using TrackTycoon.Gameplay.Workshop;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Building
@@ -11,7 +13,7 @@ namespace TrackTycoon.Gameplay.Building
     /// <summary>
     /// The one place where the track changes during play. Players ask, the site checks the rules in
     /// <see cref="TrackSite"/> and moves the objects. Fitted pieces are children of the layout, loose ones
-    /// of <see cref="looseRoot"/>, carried ones of the carrier's hands.
+    /// of <see cref="looseRoot"/>, carried ones of the carrier's hands. Barriers count as road and are ruled here too.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(TrackLayout))]
@@ -21,18 +23,23 @@ namespace TrackTycoon.Gameplay.Building
         const float ObstacleClearance = 0.05f;
         const float SearchStep = 0.5f;
         const float SearchRadius = 40f;
+        static readonly Vector2 StackSpacing = new Vector2(1.02f, 0.22f);
 
         [SerializeField] BuildSettings settings;
         [SerializeField] LotArea lot;
         [SerializeField] Transform looseRoot;
         [Tooltip("One prefab of every piece type, for pieces that arrive during play.")]
         [SerializeField] TrackPiece[] piecePrefabs;
+        [SerializeField] Barrier barrierPrefab;
+        [Tooltip("Middle of the lowest barriers on the stack, on the ground.")]
+        [SerializeField] Transform barrierStack;
 
         readonly List<TrackPiece> pieces = new List<TrackPiece>();
         /// <summary>Loose pieces in the order they were laid down, so a later one rests on an earlier one.</summary>
         readonly List<TrackPiece> loose = new List<TrackPiece>();
         /// <summary>What the host said last; only used by a copy that follows it.</summary>
         readonly List<PieceState> mirrored = new List<PieceState>();
+        readonly List<Barrier> barriers = new List<Barrier>();
         TrackSite site;
 
         /// <summary>Raised after the road or its lock has changed.</summary>
@@ -42,10 +49,24 @@ namespace TrackTycoon.Gameplay.Building
         public LotArea Lot => lot;
         public bool IsLocked => site.IsLocked;
         public bool SomeoneCarries => site.SomeoneCarries;
+        public IReadOnlyList<BarrierRecord> Barriers => site.Barriers;
+
+        /// <summary>Set by the session: the hands of a player, or null while that player's body is not there.</summary>
+        internal Func<int, Transform> HandsOf { get; set; } = player => null;
 
         void Awake()
         {
             site = new TrackSite(lot);
+            if (TryGetComponent(out LotWorkshop workshop))
+            {
+                site.HoldsOther = player => workshop.HeldBy(player).HasValue;
+            }
+
+            if (TryGetComponent(out KartFleet fleet))
+            {
+                site.HasKart = fleet.StandsOn;
+            }
+
             foreach (TrackPiece piece in GetComponent<TrackLayout>().GetPieces())
             {
                 site.AddFitted(piece.Placement);
@@ -107,6 +128,101 @@ namespace TrackTycoon.Gameplay.Building
         public BuildRefusal CanTake(int player, TrackPiece piece) => site.CanTake(player, NumberOf(piece));
 
         public BuildRefusal CanFit(int player, GridCell cell, int quarterTurns) => site.CanFit(player, cell, quarterTurns);
+
+        /// <summary>False while a player holds a piece, a barrier or a tool.</summary>
+        public bool HandsAreFree(int player) => site.HandsAreFree(player);
+
+        public bool CarriesBarrier(int player) => site.BarrierOf(player) >= 0;
+
+        /// <summary>The barrier this player carries; null when there is none.</summary>
+        public Barrier BarrierCarriedBy(int player) => BarrierWithNumber(site.BarrierOf(player));
+
+        /// <summary>Whether this fitted corner has a barrier.</summary>
+        public bool HasBarrier(PlacedTrackPiece corner) => site.BarrierAt(site.CornerAt(corner.Cell)) >= 0;
+
+        /// <summary>The fitted corner on this cell; null when there is none.</summary>
+        public TrackPiece CornerAt(GridCell cell) => PieceAt(site.CornerAt(cell));
+
+        /// <summary>The number the rules and the other players know this barrier by.</summary>
+        public int NumberOf(Barrier barrier) => barriers.IndexOf(barrier);
+
+        /// <summary>Null when there is no barrier with this number.</summary>
+        public Barrier BarrierWithNumber(int number) => number >= 0 && number < barriers.Count ? barriers[number] : null;
+
+        /// <summary>Puts a new barrier on the stack. Only for the host's own systems, never for players.</summary>
+        internal void AddBarrier()
+        {
+            site.AddBarrier();
+            ShowBarriers();
+        }
+
+        public BuildRefusal CanTakeFromStack(int player) => site.CanTakeFromStack(player);
+        public BuildRefusal CanFitBarrier(int player, GridCell cell) => site.CanFitBarrier(player, cell);
+        public BuildRefusal CanTakeOff(int player, Barrier barrier) => site.CanTakeOffBarrier(player, NumberOf(barrier));
+
+        public BuildRefusal RequestTakeFromStack(int player) => Shown(site.TakeFromStack(player));
+        public BuildRefusal RequestPutOnStack(int player) => Shown(site.PutOnStack(player));
+        public BuildRefusal RequestFitBarrier(int player, GridCell cell) => Shown(site.FitBarrier(player, cell));
+        public BuildRefusal RequestTakeOff(int player, int barrier) => Shown(site.TakeOffBarrier(player, barrier));
+
+        BuildRefusal Shown(BuildRefusal refusal)
+        {
+            if (refusal == BuildRefusal.None)
+            {
+                ShowBarriers();
+            }
+
+            return refusal;
+        }
+
+        /// <summary>Puts every barrier where the rules say it is.</summary>
+        void ShowBarriers()
+        {
+            int stacked = 0;
+            for (int i = 0; i < site.Barriers.Count; i++)
+            {
+                if (i == barriers.Count)
+                {
+                    barriers.Add(Instantiate(barrierPrefab, barrierStack));
+                }
+
+                BarrierRecord record = site.Barriers[i];
+                Transform shown = barriers[i].transform;
+                switch (record.Place)
+                {
+                    case BarrierPlace.Stacked:
+                        shown.SetParent(barrierStack, false);
+                        // Two piles side by side.
+                        shown.SetLocalPositionAndRotation(new Vector3((stacked % 2 - 0.5f) * StackSpacing.x, stacked / 2 * StackSpacing.y, 0f), Quaternion.identity);
+                        barriers[i].Show(BarrierShape.Kit, true);
+                        stacked++;
+                        break;
+                    case BarrierPlace.Carried when HandsOf(record.Carrier) != null:
+                        shown.SetParent(HandsOf(record.Carrier), false);
+                        shown.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                        barriers[i].Show(BarrierShape.Kit, false);
+                        break;
+                    case BarrierPlace.Fitted:
+                        PlacedTrackPiece corner = site[record.Corner].Fitted;
+                        shown.SetParent(transform, false);
+                        PlaceBarrier(shown, corner);
+                        barriers[i].Show(ShapeFor(corner), true);
+                        break;
+                }
+            }
+        }
+
+        public static BarrierShape ShapeFor(PlacedTrackPiece corner) => corner.Type == TrackPieceType.WideCorner ? BarrierShape.Wide : BarrierShape.Tight;
+
+        /// <summary>Lays something shaped like a barrier along the outside of a corner.</summary>
+        /// <param name="barrier">A child of this object.</param>
+        public static void PlaceBarrier(Transform barrier, PlacedTrackPiece corner)
+        {
+            PlacedTrackPiece place = TrackSite.BarrierPlacement(corner);
+            barrier.SetLocalPositionAndRotation(
+                new Vector3(place.Cell.X * TrackGrid.CellSize, 0f, place.Cell.Z * TrackGrid.CellSize),
+                Quaternion.Euler(0f, place.Turns * 90f, 0f));
+        }
 
         public BuildRefusal RequestTake(int player, TrackPiece piece, Transform hands)
         {
@@ -185,6 +301,8 @@ namespace TrackTycoon.Gameplay.Building
         /// </summary>
         internal void LayDownNear(int player, Vector3 feet)
         {
+            // Barriers have only one place to go back to.
+            RequestPutOnStack(player);
             if (CarriedBy(player) == null)
             {
                 return;
@@ -227,6 +345,11 @@ namespace TrackTycoon.Gameplay.Building
             {
                 piece.transform.SetParent(looseRoot, true);
             }
+
+            foreach (Barrier barrier in hands.GetComponentsInChildren<Barrier>())
+            {
+                barrier.transform.SetParent(barrierStack, true);
+            }
         }
 
         /// <summary>Where every piece is now, in the order of their numbers.</summary>
@@ -250,15 +373,14 @@ namespace TrackTycoon.Gameplay.Building
         }
 
         /// <summary>Makes this lot look like the host's. Only for a copy that follows the host.</summary>
-        /// <param name="handsOf">The hands of a player; null while that player's body has not arrived.</param>
-        internal void Mirror(IReadOnlyList<PieceState> states, bool isLocked, Func<int, Transform> handsOf)
+        internal void Mirror(IReadOnlyList<PieceState> states, IEnumerable<BarrierRecord> hostBarriers, bool isLocked)
         {
             bool roadChanged = isLocked != site.IsLocked;
             site.MirrorLock(isLocked);
             for (int i = 0; i < states.Count; i++)
             {
                 PieceState state = states[i];
-                Transform hands = state.Place == PiecePlace.Carried ? handsOf(state.Carrier) : null;
+                Transform hands = state.Place == PiecePlace.Carried ? HandsOf(state.Carrier) : null;
                 bool isSame = i < mirrored.Count && mirrored[i].Equals(state);
                 if (isSame && (hands == null || pieces[i].transform.parent == hands))
                 {
@@ -291,6 +413,8 @@ namespace TrackTycoon.Gameplay.Building
                 }
             }
 
+            site.MirrorBarriers(hostBarriers);
+            ShowBarriers();
             if (roadChanged)
             {
                 RoadChanged?.Invoke();

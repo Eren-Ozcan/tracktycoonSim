@@ -3,6 +3,7 @@ using System.Linq;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay.Building;
+using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Track;
 using Unity.Netcode;
 using UnityEngine;
@@ -70,6 +71,19 @@ namespace TrackTycoon.Gameplay.Session
             Ask(who => PutDown(who, position, yaw), () => PutDownRpc(position, yaw));
         }
 
+        /// <summary>Takes a fitted barrier off its corner.</summary>
+        public void TakeOff(Barrier barrier)
+        {
+            int number = Site.NumberOf(barrier);
+            Ask(who => TakeOff(who, number), () => TakeOffRpc(number));
+        }
+
+        /// <summary>Ties a broken kart to the rope in the hands.</summary>
+        public void Tow(int kart) => Ask(who => Tow(who, kart), () => TowRpc(kart));
+
+        /// <summary>Unties the kart on the rope and leaves it where it is.</summary>
+        public void LetGo() => Ask(LetGo, () => LetGoRpc());
+
         public void ExitKart()
         {
             if (IsServer)
@@ -106,6 +120,15 @@ namespace TrackTycoon.Gameplay.Session
 
         [Rpc(SendTo.Server)]
         internal void PutDownRpc(Vector3 position, float yaw, RpcParams from = default) => Reply(from, who => PutDown(who, position, yaw));
+
+        [Rpc(SendTo.Server)]
+        internal void TakeOffRpc(int barrier, RpcParams from = default) => Reply(from, who => TakeOff(who, barrier));
+
+        [Rpc(SendTo.Server)]
+        internal void TowRpc(int kart, RpcParams from = default) => Reply(from, who => Tow(who, kart));
+
+        [Rpc(SendTo.Server)]
+        internal void LetGoRpc(RpcParams from = default) => Reply(from, LetGo);
 
         [Rpc(SendTo.Server)]
         void ExitKartRpc(RpcParams from = default)
@@ -174,18 +197,58 @@ namespace TrackTycoon.Gameplay.Session
 
         BuildRefusal Fit(PlayerBody who, GridCell cell, int quarterTurns)
         {
+            bool isBarrier = Site.CarriesBarrier(who.Number);
             TrackPiece piece = Site.CarriedBy(who.Number);
-            if (piece == null)
+            if (piece == null && !isBarrier)
             {
                 return BuildRefusal.HandsEmpty;
             }
 
-            TrackPoint middle = TrackPoint.CentreOf(cell) + TrackSite.MiddleOf(piece.Type).Rotated(QuarterTurns.Normalize(quarterTurns));
+            TrackPoint middle = TrackPoint.CentreOf(cell);
+            if (!isBarrier)
+            {
+                middle += TrackSite.MiddleOf(piece.Type).Rotated(QuarterTurns.Normalize(quarterTurns));
+            }
+
             Vector3 place = Site.transform.TransformPoint(new Vector3(middle.X, 0f, middle.Z));
-            return IsWithin(who, place, Site.Settings.FitReach + HalfDiagonal * TrackGrid.CellSize)
-                ? Site.RequestFit(who.Number, cell, quarterTurns)
-                : BuildRefusal.TooFar;
+            if (!IsWithin(who, place, Site.Settings.FitReach + HalfDiagonal * TrackGrid.CellSize))
+            {
+                return BuildRefusal.TooFar;
+            }
+
+            return isBarrier ? Site.RequestFitBarrier(who.Number, cell) : Site.RequestFit(who.Number, cell, quarterTurns);
         }
+
+        BuildRefusal TakeOff(PlayerBody who, int number)
+        {
+            Barrier barrier = Site.BarrierWithNumber(number);
+            BuildRefusal refusal = Site.CanTakeOff(who.Number, barrier);
+            if (refusal != BuildRefusal.None)
+            {
+                return refusal;
+            }
+
+            return CanReach(who, barrier) ? Site.RequestTakeOff(who.Number, number) : BuildRefusal.TooFar;
+        }
+
+        BuildRefusal Tow(PlayerBody who, int number)
+        {
+            Kart kart = lot.Day.Fleet.Find(number);
+            if (kart == null)
+            {
+                return BuildRefusal.Outdated;
+            }
+
+            BuildRefusal refusal = lot.Day.Workshop.CanTow(who.Number, number);
+            if (refusal != BuildRefusal.None)
+            {
+                return refusal;
+            }
+
+            return CanReach(who, kart) ? lot.Day.Workshop.RequestTow(who.Number, number) : BuildRefusal.TooFar;
+        }
+
+        BuildRefusal LetGo(PlayerBody who) => lot.Day.Workshop.RequestLetGo(who.Number);
 
         BuildRefusal PutDown(PlayerBody who, Vector3 position, float yaw)
         {

@@ -35,6 +35,7 @@ MonoBehaviour:
     LookAheadPerSpeed: 0.3
     FollowGap: 1
     LaneOffset: 0.85
+    EdgeOffset: 1.15
     LaneChangeSpeed: 1.5
     PassStartGap: 4
     PassMinStraight: 10

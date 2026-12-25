@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Business;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Core.Workshop;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Day;
@@ -32,6 +34,9 @@ namespace TrackTycoon.Gameplay.Session
         readonly NetworkVariable<LotFacts> facts = new NetworkVariable<LotFacts>();
         NetworkList<PieceState> pieces;
         NetworkList<ForceNetworkSerializeByMemcpy<CustomerRecord>> customers;
+        NetworkList<ForceNetworkSerializeByMemcpy<BarrierRecord>> barriers;
+        NetworkList<ForceNetworkSerializeByMemcpy<KartRecord>> karts;
+        NetworkList<ForceNetworkSerializeByMemcpy<ToolRecord>> tools;
         NetworkList<int> orders;
         NetworkList<int> lastDay;
 
@@ -51,6 +56,9 @@ namespace TrackTycoon.Gameplay.Session
         {
             pieces = new NetworkList<PieceState>();
             customers = new NetworkList<ForceNetworkSerializeByMemcpy<CustomerRecord>>();
+            barriers = new NetworkList<ForceNetworkSerializeByMemcpy<BarrierRecord>>();
+            karts = new NetworkList<ForceNetworkSerializeByMemcpy<KartRecord>>();
+            tools = new NetworkList<ForceNetworkSerializeByMemcpy<ToolRecord>>();
             orders = new NetworkList<int>();
             lastDay = new NetworkList<int>();
         }
@@ -73,6 +81,9 @@ namespace TrackTycoon.Gameplay.Session
             facts.OnValueChanged += (before, now) => isStale = true;
             pieces.OnListChanged += change => isStale = true;
             customers.OnListChanged += change => isStale = true;
+            barriers.OnListChanged += change => isStale = true;
+            karts.OnListChanged += change => isStale = true;
+            tools.OnListChanged += change => isStale = true;
             orders.OnListChanged += change => isStale = true;
             lastDay.OnListChanged += change => isStale = true;
             // A carried piece may be told of before the hands that carry it.
@@ -102,11 +113,12 @@ namespace TrackTycoon.Gameplay.Session
 
             isStale = false;
             LotFacts now = facts.Value;
-            lot.Site.Mirror(ToList(pieces), now.IsLocked, lot.HandsOf);
-            Business.Mirror(now.Money, now.Held, now.Karts, now.KartsOrdered, ToList(lastDay), ToList(customers).Select(record => record.Value), isFirst);
+            lot.Site.Mirror(ToList(pieces), ToValues(barriers), now.IsLocked);
+            lot.Day.Workshop.Mirror(ToValues(karts), ToValues(tools));
+            Business.Mirror(now.Money, now.Held, now.Karts, now.KartsOrdered, ToList(lastDay), ToValues(customers), isFirst);
             lot.PlayerKart.Mirror(now.Rider);
             lot.Day.Truck.Mirror(now.TruckIsOut);
-            lot.Day.Mirror(now.Day, now.Phase, now.SecondsLeft, ToList(orders).Select(order => (TrackPieceType)order), isFirst);
+            lot.Day.Mirror(now.Day, now.Phase, now.SecondsLeft, ToList(orders).Select(order => (TrackPieceType)order), now.BarriersOrdered, isFirst);
             isFirst = false;
         }
 
@@ -133,19 +145,32 @@ namespace TrackTycoon.Gameplay.Session
                 Held = Business.HeldMoney,
                 Karts = Business.Karts,
                 KartsOrdered = Business.KartsOrdered,
+                BarriersOrdered = day.BarriersOrdered,
                 Rider = lot.PlayerKart.Rider,
                 TruckIsOut = day.Truck.IsBusy,
             };
             farewells.RemoveAll(farewell => farewell.Until < Time.time);
             Write(pieces, lot.Site.Describe());
-            Write(customers, Business.Customers.Select(CustomerRecord.Of).Concat(farewells.Select(farewell => farewell.Record))
-                .Select(record => new ForceNetworkSerializeByMemcpy<CustomerRecord>(record)));
+            WriteValues(barriers, lot.Site.Barriers);
+            WriteValues(karts, day.Workshop.DescribeKarts());
+            WriteValues(tools, day.Workshop.DescribeTools());
+            WriteValues(customers, Business.Customers.Select(CustomerRecord.Of).Concat(farewells.Select(farewell => farewell.Record)));
             Write(orders, day.Ordered.Select(type => (int)type));
             if (publishedDay != Business.LastDay)
             {
                 publishedDay = Business.LastDay;
                 Write(lastDay, publishedDay.ToNumbers());
             }
+        }
+
+        static void WriteValues<T>(NetworkList<ForceNetworkSerializeByMemcpy<T>> list, IEnumerable<T> wanted) where T : unmanaged, System.IEquatable<T>
+        {
+            Write(list, wanted.Select(value => new ForceNetworkSerializeByMemcpy<T>(value)));
+        }
+
+        static List<T> ToValues<T>(NetworkList<ForceNetworkSerializeByMemcpy<T>> list) where T : unmanaged, System.IEquatable<T>
+        {
+            return ToList(list).ConvertAll(value => value.Value);
         }
 
         /// <summary>Touches only what is different, because only that is sent.</summary>
@@ -198,12 +223,11 @@ namespace TrackTycoon.Gameplay.Session
                 mover.NetworkObject.Despawn();
             }
 
-            KartFleet fleet = lot.Day.Fleet;
-            for (int i = 0; i < fleet.Karts.Count; i++)
+            foreach ((Kart kart, int number) in lot.Day.Fleet.OnTheLot)
             {
-                if (!movers.Any(mover => mover.Kart == fleet.Karts[i]))
+                if (!movers.Any(mover => mover.Kart == kart))
                 {
-                    movers.Add(Send(MoverKind.RaceKart, fleet.Karts[i].transform, fleet.Numbers[i]));
+                    movers.Add(Send(MoverKind.RaceKart, kart.transform, number));
                 }
             }
 

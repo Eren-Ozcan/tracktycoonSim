@@ -23,6 +23,7 @@ namespace TrackTycoon.Gameplay.Day
         [SerializeField] float unloadSeconds = 0.4f;
 
         readonly Queue<TrackPieceType> load = new Queue<TrackPieceType>();
+        int barriers;
 
         public bool IsBusy { get; private set; }
 
@@ -32,14 +33,17 @@ namespace TrackTycoon.Gameplay.Day
             body.SetActive(false);
         }
 
-        public void Deliver(IEnumerable<TrackPieceType> pieces)
+        bool IsLoaded => load.Count + barriers > 0;
+
+        public void Deliver(IEnumerable<TrackPieceType> pieces, int newBarriers = 0)
         {
+            barriers += newBarriers;
             foreach (TrackPieceType type in pieces)
             {
                 load.Enqueue(type);
             }
 
-            if (load.Count > 0 && !IsBusy)
+            if (IsLoaded && !IsBusy)
             {
                 StartCoroutine(Drive());
             }
@@ -57,12 +61,19 @@ namespace TrackTycoon.Gameplay.Day
             IsBusy = true;
             body.SetActive(true);
             // Anything ordered while the truck is on its way goes along, so nothing is ever left behind.
-            while (load.Count > 0)
+            while (IsLoaded)
             {
                 yield return MoveTo(stop.position);
-                while (load.Count > 0)
+                while (IsLoaded)
                 {
                     yield return new WaitForSeconds(unloadSeconds);
+                    if (load.Count == 0)
+                    {
+                        barriers--;
+                        site.AddBarrier();
+                        continue;
+                    }
+
                     TrackPieceType type = load.Dequeue();
                     site.AddLoose(type, firstPile.position + firstPile.right * ((int)type * pileSpacing), firstPile.eulerAngles.y);
                 }

@@ -3,10 +3,12 @@ using System.Linq;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Core.Workshop;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Day;
 using TrackTycoon.Gameplay.Session;
+using TrackTycoon.Gameplay.Workshop;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -66,6 +68,10 @@ namespace TrackTycoon.Player
                 case TicketBooth booth: return DescribeBooth(booth.Business);
                 case ParkedKart kart: return DescribeParkedKart(kart);
                 case KartOffer offer: return DescribeOffer(offer.Business);
+                case BarrierOrder order: return DescribeBarrierOrder(order.Day);
+                case BarrierStack stack: return DescribeStack(stack.Site);
+                case ToolHook hook: return DescribeHook(hook);
+                case ParkingPlace place: return DescribePlace(place);
             }
 
             if (builder.Carried != null)
@@ -77,6 +83,23 @@ namespace TrackTycoon.Player
                     ? "Sağ tık: yere bırak"
                     : Explain(builder.PutDownRefusal);
                 return $"{NameOf(builder.Carried.Type)}\n{fit}   |   R / tekerlek: döndür   |   {putDown}";
+            }
+
+            if (builder.CarriesBarrier)
+            {
+                return "Bariyer\n" + (builder.TargetRefusal == BuildRefusal.None ? "Sol tık: viraja tak" : Explain(builder.TargetRefusal))
+                    + "   |   Bırakmak için yığınına götür";
+            }
+
+            if (builder.HeldTool.HasValue || builder.LookedAtBrokenKart != ToolRecord.NoKart)
+            {
+                return DescribeWork();
+            }
+
+            if (builder.LookedAtBarrier != null)
+            {
+                BuildRefusal off = builder.Site.CanTakeOff(builder.PlayerNumber, builder.LookedAtBarrier);
+                return "Bariyer\n" + (off == BuildRefusal.None ? "Sol tık: sök" : Explain(off));
             }
 
             if (builder.LookedAtPiece == null)
@@ -102,7 +125,7 @@ namespace TrackTycoon.Player
             {
                 case BuildRefusal.None: return $"Şalter\nSol tık: {day.Day}. günü aç";
                 case BuildRefusal.TrackNotClosed: return "Şalter\nPist hazır değil: " + string.Join(", ", Missing(day.Site.Validate()));
-                case BuildRefusal.HandsFull when builder.Carried == null: return "Şalter\nBiri hâlâ parça taşıyor";
+                case BuildRefusal.HandsFull when builder.Carried == null && !builder.CarriesBarrier: return "Şalter\nBiri hâlâ parça taşıyor";
                 default: return "Şalter\n" + Explain(refusal);
             }
         }
@@ -125,15 +148,104 @@ namespace TrackTycoon.Player
             return $"Bilet gişesi\n{(business.CanSellTicket() == BuildRefusal.None ? $"Sol tık: bilet kes, {business.Tuning.TicketPrice}" : "Sırada kimse yok")}";
         }
 
-        static string DescribeParkedKart(ParkedKart kart)
+        string DescribeParkedKart(ParkedKart kart)
         {
-            switch (kart.Business.CanHandOut(kart.Number))
+            string title = NameOf(kart.Number, builder.Workshop[kart.Number]) + "\n";
+            if (kart.IsForWorkOf(builder.PlayerNumber))
             {
-                case BuildRefusal.None: return "Kiralık kart\nSol tık: sıradaki müşteriye ver";
-                case BuildRefusal.KartInUse: return "Kiralık kart\nMüşteri bindi, seans başlıyor";
-                default: return "Kiralık kart\nBileti olan müşteri yok";
+                bool isFuel = builder.HeldTool == ToolKind.FuelCan;
+                return title + (builder.Workshop.CanWork(builder.PlayerNumber, kart.Number) == BuildRefusal.AlreadyWorking
+                    ? isFuel ? "Dolduruluyor, yanında kal" : "Tamir ediliyor, yanında kal"
+                    : isFuel ? "Sol tık: yakıt doldur" : "Sol tık: tamir et");
+            }
+
+            BuildRefusal refusal = kart.Business.CanHandOut(kart.Number);
+            switch (refusal)
+            {
+                case BuildRefusal.None: return title + "Sol tık: sıradaki müşteriye ver";
+                case BuildRefusal.KartInUse: return title + "Müşteri bindi, seans başlıyor";
+                case BuildRefusal.NobodyWaits: return title + "Bileti olan müşteri yok";
+                default: return title + Explain(refusal);
             }
         }
+
+        /// <summary>Hands with a tool, or a broken kart in front of empty ones.</summary>
+        string DescribeWork()
+        {
+            LotWorkshop workshop = builder.Workshop;
+            int towed = workshop.TowedBy(builder.PlayerNumber);
+            if (towed != ToolRecord.NoKart)
+            {
+                return $"Kart {towed + 1} halatta\nGarajdaki kendi yerine götür   |   Sağ tık: burada bırak";
+            }
+
+            int broken = builder.LookedAtBrokenKart;
+            if (broken != ToolRecord.NoKart)
+            {
+                return NameOf(broken, workshop[broken]) + "\n"
+                    + (builder.HeldTool == ToolKind.TowRope ? "Sol tık: halata bağla" : "Garaja çekmek için halat gerekir");
+            }
+
+            switch (builder.HeldTool.Value)
+            {
+                case ToolKind.FuelCan: return "Yakıt bidonu\nGarajdaki bir karta sol tıkla   |   Bırakmak için panoya as";
+                case ToolKind.Toolbox: return "Takım çantası\nGarajdaki bir karta sol tıkla   |   Bırakmak için panoya as";
+                default: return "Halat\nPistte kalan karta sol tıkla   |   Bırakmak için panoya as";
+            }
+        }
+
+        string DescribeHook(ToolHook hook)
+        {
+            if (builder.HeldTool == hook.Kind)
+            {
+                bool isTowing = hook.Workshop.TowedBy(builder.PlayerNumber) != ToolRecord.NoKart;
+                return NameOf(hook.Kind) + "\n" + (isTowing ? Explain(BuildRefusal.KartOnRope) : "Sol tık: yerine as");
+            }
+
+            BuildRefusal refusal = hook.Workshop.CanTake(builder.PlayerNumber, hook.Kind);
+            return NameOf(hook.Kind) + "\n" + (refusal == BuildRefusal.None ? "Sol tık: al" : Explain(refusal));
+        }
+
+        string DescribePlace(ParkingPlace place)
+        {
+            BuildRefusal refusal = place.Workshop.CanPark(builder.PlayerNumber, place.Number);
+            switch (refusal)
+            {
+                case BuildRefusal.None: return $"Kart {place.Number + 1} yeri\nSol tık: buraya park et";
+                case BuildRefusal.NotItsPlace: return $"Kart {place.Number + 1} yeri\n{Explain(refusal)}";
+                default: return $"Kart {place.Number + 1} yeri";
+            }
+        }
+
+        string DescribeStack(BuildSite site)
+        {
+            if (site.CarriesBarrier(builder.PlayerNumber))
+            {
+                return "Bariyer yığını\nSol tık: geri bırak";
+            }
+
+            BuildRefusal refusal = site.CanTakeFromStack(builder.PlayerNumber);
+            return "Bariyer yığını\n" + (refusal == BuildRefusal.None ? "Sol tık: bariyer al" : Explain(refusal));
+        }
+
+        static string DescribeBarrierOrder(DayManager day)
+        {
+            BuildRefusal refusal = day.CanOrderBarrier();
+            string action = refusal == BuildRefusal.None ? "Sol tık: sipariş et, sonraki akşam gelir" : Explain(refusal);
+            return $"Bariyer: {day.Workshop.Tuning.BarrierPrice}   (virajda kaza hasarını azaltır)\n{action}   |   Kamyonda {day.OrderedCount}/{day.TruckCapacity}";
+        }
+
+        static string NameOf(ToolKind tool)
+        {
+            switch (tool)
+            {
+                case ToolKind.FuelCan: return "Yakıt bidonu";
+                case ToolKind.Toolbox: return "Takım çantası";
+                default: return "Halat";
+            }
+        }
+
+        static string NameOf(int number, KartRecord kart) => $"Kart {number + 1}   (yakıt %{kart.Fuel * 100f:0}, hasar %{kart.Damage * 100f:0})";
 
         static string DescribeOffer(LotBusiness business)
         {
@@ -178,6 +290,20 @@ namespace TrackTycoon.Player
                 case BuildRefusal.EnoughKarts: return "Daha fazla kart sığmaz";
                 case BuildRefusal.TooFar: return "Çok uzak";
                 case BuildRefusal.Outdated: return "Az önce değişti";
+                case BuildRefusal.BarrierOnIt: return "Önce bariyerini sök";
+                case BuildRefusal.NoCornerHere: return "Bariyer yalnız viraja takılır";
+                case BuildRefusal.HasBarrier: return "Bu virajda bariyer var";
+                case BuildRefusal.StackEmpty: return "Yığında bariyer yok, panodan sipariş et";
+                case BuildRefusal.KartOnIt: return "Önce üstündeki kartı çek";
+                case BuildRefusal.KartBroken: return "Bozuk, önce tamir et";
+                case BuildRefusal.TankEmpty: return "Deposu boş, önce yakıt doldur";
+                case BuildRefusal.KartNotHere: return "Kart garajda değil";
+                case BuildRefusal.ToolInUse: return "Bunu başkası kullanıyor";
+                case BuildRefusal.WrongTool: return "Bunun için başka alet gerekir";
+                case BuildRefusal.NothingToDo: return "Yapacak iş yok";
+                case BuildRefusal.AlreadyWorking: return "Zaten yapılıyor";
+                case BuildRefusal.KartOnRope: return "Önce halattaki kartı bırak";
+                case BuildRefusal.NotItsPlace: return "Burası başka kartın yeri";
                 default: return "Olmaz";
             }
         }

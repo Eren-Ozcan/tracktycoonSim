@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using TrackTycoon.Core.Business;
+using TrackTycoon.Core.Workshop;
+using TrackTycoon.Gameplay.Karts;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Business
@@ -62,8 +64,8 @@ namespace TrackTycoon.Gameplay.Business
                         break;
                     case CustomerState.Driving:
                         figure.gameObject.SetActive(false);
-                        // Gets out where the kart is parked.
-                        figure.transform.position = park[customer.Kart].transform.position;
+                        // Gets out where the kart is parked, or where it broke down.
+                        figure.transform.position = PlaceOf(customer.Kart);
                         break;
                 }
             }
@@ -72,6 +74,13 @@ namespace TrackTycoon.Gameplay.Business
             {
                 SendHome(pair.Key, pair.Value);
             }
+        }
+
+        Vector3 PlaceOf(int number)
+        {
+            KartPlace place = business.Workshop[number].Place;
+            Kart broken = place == KartPlace.Limping || place == KartPlace.Stranded ? business.Workshop.Fleet.Find(number) : null;
+            return broken != null ? broken.transform.position : park[number].transform.position;
         }
 
         // After everybody has walked and looked around in this frame.

@@ -6,6 +6,7 @@ using System.Text;
 using TrackTycoon.Core.Session;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Day;
+using TrackTycoon.Gameplay.Workshop;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -98,7 +99,14 @@ namespace TrackTycoon.Gameplay.Session
             return body != null ? body.Hands : null;
         }
 
-        void Awake() => Day = site.GetComponent<DayManager>();
+        void Awake()
+        {
+            Day = site.GetComponent<DayManager>();
+            site.HandsOf = HandsOf;
+            var workshop = site.GetComponent<LotWorkshop>();
+            workshop.BodyOf = PlayerWithNumber;
+            workshop.Tolerance = settings.ReachTolerance;
+        }
 
         IEnumerator Start()
         {
@@ -255,9 +263,15 @@ namespace TrackTycoon.Gameplay.Session
 
             // Whatever is in the hands would be destroyed together with the body.
             site.LetGo(body.Hands);
+            foreach (ToolHook hook in Usables.OfType<ToolHook>().Where(hook => hook != null))
+            {
+                hook.TakeFrom(body.Hands);
+            }
+
             if (isHere && manager.IsServer)
             {
                 site.LayDownNear(body.Number, body.transform.position);
+                Day.Workshop.PutAway(body.Number);
                 playerKart.RequestExit(body.Number);
             }
         }

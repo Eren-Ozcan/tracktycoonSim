@@ -15,7 +15,9 @@ namespace TrackTycoon.Player
         {
             int held = day.Business.HeldMoney;
             string till = $"Kasa: {day.Business.Money - held}" + (held > 0 ? $" (+{held} bekleyen bilet)" : string.Empty);
-            string text = $"{Describe()}   |   {till}";
+            int stranded = day.Workshop.StrandedCount;
+            string waiting = stranded > 0 ? $"   |   Çekilmeyi bekleyen kart: {stranded}" : string.Empty;
+            string text = $"{Describe()}   |   {till}{waiting}";
             if (line.text != text)
             {
                 line.text = text;

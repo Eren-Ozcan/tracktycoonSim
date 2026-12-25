@@ -1,19 +1,23 @@
 using System.Linq;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Core.Workshop;
 using TrackTycoon.Gameplay;
 using TrackTycoon.Gameplay.Building;
+using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Session;
 using TrackTycoon.Gameplay.Track;
+using TrackTycoon.Gameplay.Workshop;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace TrackTycoon.Player
 {
     /// <summary>
-    /// The player's hands: takes the piece the player looks at, shows where a carried piece would go and
-    /// fits it on a click. It only sends requests through <see cref="LotLink"/>; <see cref="BuildSite"/> decides
-    /// and moves the pieces, for a player who joined a moment later.
+    /// The player's hands: takes the piece the player looks at, shows where a carried piece or barrier would go
+    /// and fits it on a click, and ties broken karts to the rope. It only sends requests through
+    /// <see cref="LotLink"/>; <see cref="BuildSite"/> and <see cref="LotWorkshop"/> decide and move things, for a
+    /// player who joined a moment later.
     /// Reads the "Build" action map.
     /// </summary>
     public sealed class Builder : MonoBehaviour
@@ -34,6 +38,7 @@ namespace TrackTycoon.Player
         InputAction rotate;
         InputAction rotateWheel;
         InputAction putDown;
+        /// <summary>The piece in the hands, or the corner that the barrier in the hands is meant for.</summary>
         TrackPiece previewed;
         GameObject preview;
         MeshRenderer[] previewParts;
@@ -46,15 +51,24 @@ namespace TrackTycoon.Player
         public bool NeedsLockedCursor { get; set; } = true;
 
         public BuildSite Site => site;
+        public LotWorkshop Workshop => lot.Day.Workshop;
         public TrackPiece Carried { get; private set; }
+        public bool CarriesBarrier => site.CarriesBarrier(PlayerNumber);
+        public ToolKind? HeldTool => Workshop.HeldBy(PlayerNumber);
 
         /// <summary>The loose or fitted piece the player looks at with empty hands.</summary>
         public TrackPiece LookedAtPiece { get; private set; }
 
+        /// <summary>The fitted barrier the player looks at with empty hands.</summary>
+        public Barrier LookedAtBarrier { get; private set; }
+
+        /// <summary>The number of the broken kart the player looks at, or -1.</summary>
+        public int LookedAtBrokenKart { get; private set; } = ToolRecord.NoKart;
+
         /// <summary>The switch, button or kart the player looks at, with or without a piece in the hands.</summary>
         public Usable LookedAtUsable { get; private set; }
 
-        /// <summary>Where the carried piece would go, and whether it may.</summary>
+        /// <summary>Where the carried piece or barrier would go, and whether it may.</summary>
         public GridCell TargetCell { get; private set; }
         public int TargetTurns { get; private set; }
         public BuildRefusal TargetRefusal { get; private set; }
@@ -84,10 +98,17 @@ namespace TrackTycoon.Player
         void OnDisable()
         {
             map?.Disable();
-            LookedAtPiece = null;
-            LookedAtUsable = null;
+            ForgetLook();
             Carried = null;
             ShowPreview();
+        }
+
+        void ForgetLook()
+        {
+            LookedAtPiece = null;
+            LookedAtBarrier = null;
+            LookedAtBrokenKart = ToolRecord.NoKart;
+            LookedAtUsable = null;
         }
 
         // After the player has moved and looked around in this frame.
@@ -95,7 +116,11 @@ namespace TrackTycoon.Player
         {
             Look();
             bool used = CanAsk && use.WasPressedThisFrame();
-            if (LookedAtUsable != null)
+            if (Workshop.TowedBy(PlayerNumber) != ToolRecord.NoKart && CanAsk && putDown.WasPressedThisFrame())
+            {
+                Link.LetGo();
+            }
+            else if (LookedAtUsable != null)
             {
                 if (used)
                 {
@@ -106,7 +131,23 @@ namespace TrackTycoon.Player
             {
                 Carry();
             }
-            else if (LookedAtPiece != null && used)
+            else if (CarriesBarrier)
+            {
+                AimBarrier();
+                if (used)
+                {
+                    Link.Fit(TargetCell, 0);
+                }
+            }
+            else if (used && LookedAtBrokenKart != ToolRecord.NoKart)
+            {
+                Link.Tow(LookedAtBrokenKart);
+            }
+            else if (used && LookedAtBarrier != null)
+            {
+                Link.TakeOff(LookedAtBarrier);
+            }
+            else if (used && LookedAtPiece != null)
             {
                 Take(LookedAtPiece);
             }
@@ -117,17 +158,24 @@ namespace TrackTycoon.Player
         void Look()
         {
             LookAtHands();
-            LookedAtPiece = null;
-            LookedAtUsable = null;
+            ForgetLook();
             if (!Physics.Raycast(eyes.position, eyes.forward, out RaycastHit hit, site.Settings.TakeReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 return;
             }
 
             LookedAtUsable = hit.collider.GetComponentInParent<Usable>();
-            if (Carried == null)
+            if (LookedAtUsable == null)
+            {
+                var kart = hit.collider.GetComponentInParent<Kart>();
+                int number = kart != null ? Workshop.Fleet.NumberOf(kart) : ToolRecord.NoKart;
+                LookedAtBrokenKart = number != ToolRecord.NoKart && Workshop[number].Place == KartPlace.Stranded ? number : ToolRecord.NoKart;
+            }
+
+            if (site.HandsAreFree(PlayerNumber))
             {
                 LookedAtPiece = hit.collider.GetComponentInParent<TrackPiece>();
+                LookedAtBarrier = LookedAtUsable == null ? hit.collider.GetComponentInParent<Barrier>() : null;
             }
         }
 
@@ -193,17 +241,29 @@ namespace TrackTycoon.Player
             LookAtHands();
         }
 
-        /// <summary>The spot on the ground the player looks at, no further away than the reach.</summary>
         void Aim()
+        {
+            Vector3 spot = SpotAhead();
+            TargetCell = TrackSite.CellAround(new TrackPoint(spot.x, spot.z), Carried.Type, TargetTurns);
+            TargetRefusal = site.CanFit(PlayerNumber, TargetCell, TargetTurns);
+        }
+
+        /// <summary>A barrier goes along the corner the player looks at; there is nothing to turn.</summary>
+        void AimBarrier()
+        {
+            TargetCell = TrackPiece.NearestCell(SpotAhead());
+            TargetRefusal = site.CanFitBarrier(PlayerNumber, TargetCell);
+        }
+
+        /// <summary>The spot on the ground the player looks at, no further away than the reach. In the track's own space.</summary>
+        Vector3 SpotAhead()
         {
             float reach = site.Settings.FitReach;
             Vector3 feet = new Vector3(eyes.position.x, site.transform.position.y, eyes.position.z);
             Vector3 ahead = new Vector3(eyes.forward.x, 0f, eyes.forward.z);
             float height = eyes.position.y - feet.y;
             float distance = eyes.forward.y < 0f ? Mathf.Min(reach, height * ahead.magnitude / -eyes.forward.y) : reach;
-            Vector3 spot = site.transform.InverseTransformPoint(feet + ahead.normalized * distance);
-            TargetCell = TrackSite.CellAround(new TrackPoint(spot.x, spot.z), Carried.Type, TargetTurns);
-            TargetRefusal = site.CanFit(PlayerNumber, TargetCell, TargetTurns);
+            return site.transform.InverseTransformPoint(feet + ahead.normalized * distance);
         }
 
         /// <summary>The piece in the hands turns with the preview, as seen from where the player faces.</summary>
@@ -230,15 +290,20 @@ namespace TrackTycoon.Player
 
         void ShowPreview()
         {
-            if (previewed != Carried)
+            // A barrier shows itself only at a corner it could go to.
+            bool isBarrier = Carried == null && isActiveAndEnabled && LookedAtUsable == null && CarriesBarrier;
+            TrackPiece subject = isBarrier ? site.CornerAt(TargetCell) : Carried;
+            if (previewed != subject)
             {
                 if (preview != null)
                 {
                     Destroy(preview);
                 }
 
-                previewed = Carried;
-                preview = Carried != null ? CreatePreview(Carried) : null;
+                previewed = subject;
+                preview = subject == null ? null
+                    : isBarrier ? CreatePreview(site.BarrierCarriedBy(PlayerNumber).VisualOf(BuildSite.ShapeFor(subject.Placement)).GetComponentsInChildren<MeshFilter>(true))
+                    : CreatePreview(subject.GetComponentsInChildren<MeshFilter>());
             }
 
             if (preview == null)
@@ -247,8 +312,16 @@ namespace TrackTycoon.Player
             }
 
             preview.SetActive(LookedAtUsable == null);
-            preview.transform.localPosition = new Vector3(TargetCell.X * TrackGrid.CellSize, PreviewLift, TargetCell.Z * TrackGrid.CellSize);
-            preview.transform.localRotation = Quaternion.Euler(0f, TargetTurns * 90f, 0f);
+            if (isBarrier)
+            {
+                BuildSite.PlaceBarrier(preview.transform, subject.Placement);
+            }
+            else
+            {
+                preview.transform.localPosition = new Vector3(TargetCell.X * TrackGrid.CellSize, PreviewLift, TargetCell.Z * TrackGrid.CellSize);
+                preview.transform.localRotation = Quaternion.Euler(0f, TargetTurns * 90f, 0f);
+            }
+
             Material material = TargetRefusal == BuildRefusal.None ? allowedPreview : refusedPreview;
             foreach (MeshRenderer part in previewParts)
             {
@@ -256,11 +329,11 @@ namespace TrackTycoon.Player
             }
         }
 
-        GameObject CreatePreview(TrackPiece piece)
+        GameObject CreatePreview(MeshFilter[] sources)
         {
             var root = new GameObject("Preview");
             root.transform.SetParent(site.transform, false);
-            previewParts = piece.GetComponentsInChildren<MeshFilter>().Select(source =>
+            previewParts = sources.Select(source =>
             {
                 var part = new GameObject(source.name);
                 part.transform.SetParent(root.transform, false);

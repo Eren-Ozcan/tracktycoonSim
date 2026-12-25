@@ -5,6 +5,7 @@ using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Business;
 using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay.Karts;
+using TrackTycoon.Gameplay.Workshop;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Business
@@ -15,7 +16,7 @@ namespace TrackTycoon.Gameplay.Business
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-20)]
-    [RequireComponent(typeof(KartFleet))]
+    [RequireComponent(typeof(KartFleet), typeof(LotWorkshop))]
     public sealed class LotBusiness : MonoBehaviour
     {
         [SerializeField] BusinessSettings settings;
@@ -23,6 +24,7 @@ namespace TrackTycoon.Gameplay.Business
         Books books;
         CustomerService service;
         KartFleet fleet;
+        LotWorkshop workshop;
 
         public event Action<Customer> CustomerArrived;
         public event Action<Customer> CustomerLeft;
@@ -31,6 +33,7 @@ namespace TrackTycoon.Gameplay.Business
         public bool IsCatchingUp { get; private set; }
 
         public BusinessTuning Tuning => settings.Tuning;
+        public LotWorkshop Workshop => workshop;
         public int Money => books.Money;
         /// <summary>Tickets of customers who have not driven yet: in the till, but not to be spent.</summary>
         public int HeldMoney => books.Held;
@@ -45,6 +48,7 @@ namespace TrackTycoon.Gameplay.Business
         void Awake()
         {
             fleet = GetComponent<KartFleet>();
+            workshop = GetComponent<LotWorkshop>();
             books = new Books(Tuning.StartMoney);
             service = new CustomerService(Tuning, books, Environment.TickCount);
             service.Arrived += customer => CustomerArrived?.Invoke(customer);
@@ -78,6 +82,12 @@ namespace TrackTycoon.Gameplay.Business
             if (service.Customers.Any(customer => customer.Kart == kart))
             {
                 return BuildRefusal.KartInUse;
+            }
+
+            BuildRefusal condition = workshop.CanDrive(kart);
+            if (condition != BuildRefusal.None)
+            {
+                return condition;
             }
 
             return service.In(CustomerState.HasTicket).Any() ? BuildRefusal.None : BuildRefusal.NobodyWaits;
@@ -118,7 +128,8 @@ namespace TrackTycoon.Gameplay.Business
 
         internal BuildRefusal CanPay(int amount) => amount <= books.Available ? BuildRefusal.None : BuildRefusal.NotEnoughMoney;
 
-        internal void PayPiece() => books.TrySpend(Expense.Pieces, Tuning.PiecePrice);
+        /// <summary>For pieces and barriers, which are both part of the track.</summary>
+        internal void PayForTrack(int price) => books.TrySpend(Expense.Pieces, price);
 
         /// <summary>The track has been prepared and does not change until the evening.</summary>
         internal void OpenDay()
@@ -130,15 +141,25 @@ namespace TrackTycoon.Gameplay.Business
         /// <summary>Returns whether riders sit in karts and may leave.</summary>
         internal RiderState Tick(float deltaTime, bool isOpen)
         {
-            service.Tick(deltaTime, isOpen, Karts);
+            // The others need not wait for a kart that nobody can be put into.
+            service.Tick(deltaTime, isOpen, Enumerable.Range(0, Karts).Count(kart => workshop.CanDrive(kart) == BuildRefusal.None));
             return service.Riders;
         }
 
-        internal void StartSession() => fleet.SendOut(service.StartSession());
+        internal void StartSession()
+        {
+            List<int> karts = service.StartSession();
+            workshop.SendOut(karts);
+            fleet.SendOut(karts);
+        }
+
+        /// <summary>A kart broke down and has come to rest at the edge of the road.</summary>
+        internal void Strand(int kart) => service.Strand(kart);
 
         internal void EndSession()
         {
             fleet.Close();
+            workshop.ComeBack();
             service.EndSession();
         }
 

@@ -54,7 +54,7 @@ namespace TrackTycoon.Gameplay.Day
                 return BuildRefusal.KartInUse;
             }
 
-            return day.Site.CarriedBy(player) != null ? BuildRefusal.HandsFull : BuildRefusal.None;
+            return day.Site.HandsAreFree(player) ? BuildRefusal.None : BuildRefusal.HandsFull;
         }
 
         public override BuildRefusal Use(int player)

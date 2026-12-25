@@ -24,6 +24,7 @@ namespace TrackTycoon.Gameplay.Karts
 
         Rigidbody body;
         Vector3[] wheelRest;
+        Collider[] solidParts;
         KartInput input;
         float steer;
         Vector3 followed;
@@ -36,13 +37,17 @@ namespace TrackTycoon.Gameplay.Karts
         /// <summary>Speed out of the nose; negative when rolling backwards.</summary>
         public float ForwardSpeed => Vector3.Dot(body.linearVelocity, Forward);
 
-        /// <summary>True while another computer works out where this kart is.</summary>
+        /// <summary>True for a broken kart: nothing moves it but whoever fetches it.</summary>
+        public bool IsHeld { get; private set; }
+
+        /// <summary>True while it does not drive by itself, because another computer or a tow rope says where it is.</summary>
         public bool IsFollowing => body.isKinematic;
 
         void Awake()
         {
             body = GetComponent<Rigidbody>();
             usualInterpolation = body.interpolation;
+            solidParts = GetComponentsInChildren<Collider>(true);
             body.centerOfMass = Vector3.up * CentreOfMassHeight;
             wheelRest = new Vector3[wheels.Length];
             for (int i = 0; i < wheels.Length; i++)
@@ -89,12 +94,31 @@ namespace TrackTycoon.Gameplay.Karts
         /// <summary>Drives by itself again, and rolls on as fast as it came.</summary>
         public void StopFollowing()
         {
-            if (IsFollowing)
+            if (IsFollowing && !IsHeld)
             {
                 body.isKinematic = false;
                 body.interpolation = usualInterpolation;
                 body.linearVelocity = followed;
                 input = default;
+            }
+        }
+
+        /// <summary>Keeps the kart at this spot. It cannot be pushed away and never drives again.</summary>
+        public void Hold(Vector3 position, Quaternion rotation)
+        {
+            IsHeld = true;
+            Follow(position, rotation);
+        }
+
+        public bool IsSolid { get; private set; } = true;
+
+        /// <summary>A kart on a tow rope passes through everything, so it neither gets caught nor blocks the road.</summary>
+        public void SetSolid(bool isSolid)
+        {
+            IsSolid = isSolid;
+            foreach (Collider part in solidParts)
+            {
+                part.enabled = isSolid;
             }
         }
 

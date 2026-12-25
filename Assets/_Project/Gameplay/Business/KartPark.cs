@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Business
 {
-    /// <summary>Shows the karts the lot owns, without those that are out on the track.</summary>
+    /// <summary>Shows the karts the lot owns, without those that are out on the lot.</summary>
     public sealed class KartPark : MonoBehaviour
     {
         [SerializeField] LotBusiness business;
@@ -23,7 +23,7 @@ namespace TrackTycoon.Gameplay.Business
         {
             foreach (ParkedKart kart in karts)
             {
-                kart.gameObject.SetActive(kart.Number < business.Karts && !business.IsOut(kart.Number));
+                kart.gameObject.SetActive(kart.Number < business.Karts && !business.IsOut(kart.Number) && !business.Workshop.IsAway(kart.Number));
             }
         }
     }

@@ -131,6 +131,7 @@ namespace TrackTycoon.Gameplay.Business
                 case Complaint.TooEasy: return "Çok kolay";
                 case Complaint.TooSlow: return "Çok yavaş";
                 case Complaint.WaitedTooLong: return "Çok bekledim";
+                case Complaint.BrokeDown: return "Kart bozuldu";
                 default: return "Harika!";
             }
         }

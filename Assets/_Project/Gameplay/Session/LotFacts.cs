@@ -16,13 +16,14 @@ namespace TrackTycoon.Gameplay.Session
         public int Held;
         public int Karts;
         public int KartsOrdered;
+        public int BarriersOrdered;
         public int Rider;
         public bool TruckIsOut;
 
         public bool Equals(LotFacts other)
         {
             return Day == other.Day && Phase == other.Phase && SecondsLeft == other.SecondsLeft && IsLocked == other.IsLocked
-                && Money == other.Money && Held == other.Held && Karts == other.Karts && KartsOrdered == other.KartsOrdered
+                && Money == other.Money && Held == other.Held && Karts == other.Karts && KartsOrdered == other.KartsOrdered && BarriersOrdered == other.BarriersOrdered
                 && Rider == other.Rider && TruckIsOut == other.TruckIsOut;
         }
 
