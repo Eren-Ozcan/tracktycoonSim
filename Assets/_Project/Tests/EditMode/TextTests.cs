@@ -124,6 +124,7 @@ namespace TrackTycoon.Tests
 
         /// <summary>A sign either has a name in the text files, or it is empty until code writes on it.</summary>
         [TestCase("BuildLot")]
+        [TestCase("LowPolyLot")]
         public void Signs_SayNothingOfTheirOwn(string name)
         {
             var scene = EditorSceneManager.OpenPreviewScene($"{Root}Scenes/{name}.unity");

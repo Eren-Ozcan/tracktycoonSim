@@ -1,0 +1,26 @@
+{
+    "name": "TrackTycoon.Visuals.Editor",
+    "rootNamespace": "TrackTycoon.EditorTools",
+    "references": [
+        "TrackTycoon.Core",
+        "TrackTycoon.Gameplay",
+        "TrackTycoon.Editor",
+        "TrackTycoon.Visuals",
+        "TrackTycoon.Player",
+        "Unity.Netcode.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
