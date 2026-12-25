@@ -61,7 +61,10 @@ namespace TrackTycoon.Tests
             foreach (GameObject prefab in prefabs)
             {
                 string file = System.IO.File.ReadAllText(AssetDatabase.GetAssetPath(prefab));
-                uint written = uint.Parse(System.Text.RegularExpressions.Regex.Match(file, @"^  GlobalObjectIdHash: (\d+)", System.Text.RegularExpressions.RegexOptions.Multiline).Groups[1].Value);
+                // A variant, such as the low-poly player, writes it as a difference from the prefab it is made from.
+                var line = System.Text.RegularExpressions.Regex.Match(file, @"^(?:  GlobalObjectIdHash: |      propertyPath: GlobalObjectIdHash\r?\n      value: )(\d+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+                Assert.That(line.Success, Is.True, $"{prefab.name} has no number of its own in its file.");
+                uint written = uint.Parse(line.Groups[1].Value);
                 Assert.That(written, Is.Not.Zero.And.EqualTo(IdOf(prefab.GetComponent<NetworkObject>())), $"Save {prefab.name} again.");
                 ids.Add(written);
             }

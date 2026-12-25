@@ -1,0 +1,20 @@
+{
+    "name": "TrackTycoon.Visuals",
+    "rootNamespace": "TrackTycoon.Visuals",
+    "references": [
+        "TrackTycoon.Core",
+        "TrackTycoon.Gameplay",
+        "Unity.Netcode.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
