@@ -84,5 +84,17 @@ namespace TrackTycoon.Tests
             Assert.That(cycle.TakeDelivery().Any(), Is.False);
             Assert.That(cycle.Order(TrackPieceType.Straight), Is.True);
         }
+
+        [Test]
+        public void Copy_TakesOverTheHostsDay()
+        {
+            cycle.Order(TrackPieceType.StartLine);
+            cycle.Open();
+            cycle.Tick(30f, 0, RiderState.None);
+            var copy = new DayCycle(Tuning);
+            copy.Mirror(cycle.Day, cycle.Phase, cycle.SecondsLeft, cycle.Ordered);
+            Assert.That((copy.Day, copy.Phase, copy.SecondsLeft), Is.EqualTo((cycle.Day, DayPhase.Open, 70f)));
+            Assert.That(copy.Ordered, Is.EqualTo(new[] { TrackPieceType.StartLine }));
+        }
     }
 }

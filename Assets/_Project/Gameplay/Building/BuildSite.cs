@@ -19,6 +19,8 @@ namespace TrackTycoon.Gameplay.Building
     {
         const int OutlineSteps = 16;
         const float ObstacleClearance = 0.05f;
+        const float SearchStep = 0.5f;
+        const float SearchRadius = 40f;
 
         [SerializeField] BuildSettings settings;
         [SerializeField] LotArea lot;
@@ -29,6 +31,8 @@ namespace TrackTycoon.Gameplay.Building
         readonly List<TrackPiece> pieces = new List<TrackPiece>();
         /// <summary>Loose pieces in the order they were laid down, so a later one rests on an earlier one.</summary>
         readonly List<TrackPiece> loose = new List<TrackPiece>();
+        /// <summary>What the host said last; only used by a copy that follows it.</summary>
+        readonly List<PieceState> mirrored = new List<PieceState>();
         TrackSite site;
 
         /// <summary>Raised after the road or its lock has changed.</summary>
@@ -59,7 +63,7 @@ namespace TrackTycoon.Gameplay.Building
         /// <summary>Brings a new loose piece to the lot. Only for the host's own systems, never for players.</summary>
         internal TrackPiece AddLoose(TrackPieceType type, Vector3 position, float yaw)
         {
-            TrackPiece piece = Instantiate(piecePrefabs.First(prefab => prefab.Type == type), looseRoot);
+            TrackPiece piece = Instantiate(PrefabOf(type), looseRoot);
             LayDown(piece, position, yaw);
             Register(piece);
             SettleLoosePieces();
@@ -94,6 +98,12 @@ namespace TrackTycoon.Gameplay.Building
 
         public bool IsFitted(TrackPiece piece) => site.IsFitted(NumberOf(piece));
 
+        /// <summary>The number the rules and the other players know this piece by.</summary>
+        public int NumberOf(TrackPiece piece) => pieces.IndexOf(piece);
+
+        /// <summary>Null when there is no piece with this number.</summary>
+        public TrackPiece PieceAt(int number) => number >= 0 && number < pieces.Count ? pieces[number] : null;
+
         public BuildRefusal CanTake(int player, TrackPiece piece) => site.CanTake(player, NumberOf(piece));
 
         public BuildRefusal CanFit(int player, GridCell cell, int quarterTurns) => site.CanFit(player, cell, quarterTurns);
@@ -110,8 +120,7 @@ namespace TrackTycoon.Gameplay.Building
 
             loose.Remove(piece);
             SetSolid(piece, false);
-            piece.transform.SetParent(hands, false);
-            piece.transform.localScale = KitSize;
+            Hold(piece, hands);
             SettleLoosePieces();
             if (wasFitted)
             {
@@ -170,6 +179,155 @@ namespace TrackTycoon.Gameplay.Building
             return refusal;
         }
 
+        /// <summary>
+        /// Lays down what a player carries who has left: at their feet, or on the nearest free spot that can be
+        /// reached from there. It never ends up on the road and is never lost.
+        /// </summary>
+        internal void LayDownNear(int player, Vector3 feet)
+        {
+            if (CarriedBy(player) == null)
+            {
+                return;
+            }
+
+            feet.y = transform.position.y;
+            foreach (Vector3 spot in SpotsAround(feet))
+            {
+                if (RequestPutDown(player, spot, 0f) == BuildRefusal.None)
+                {
+                    return;
+                }
+            }
+
+            Debug.LogError($"{name}: no free spot for the piece of player {player}.", this);
+        }
+
+        static IEnumerable<Vector3> SpotsAround(Vector3 middle)
+        {
+            yield return middle;
+            for (float radius = SearchStep; radius <= SearchRadius; radius += SearchStep)
+            {
+                int count = Mathf.CeilToInt(2f * Mathf.PI * radius / SearchStep);
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 spot = middle + Quaternion.Euler(0f, 360f * i / count, 0f) * Vector3.forward * radius;
+                    // Behind a wall nobody could pick it up again.
+                    if (!Physics.Linecast(middle + Vector3.up, spot + Vector3.up, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        yield return spot;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Takes pieces out of hands that are about to vanish; what becomes of them is decided elsewhere.</summary>
+        internal void LetGo(Transform hands)
+        {
+            foreach (TrackPiece piece in hands.GetComponentsInChildren<TrackPiece>())
+            {
+                piece.transform.SetParent(looseRoot, true);
+            }
+        }
+
+        /// <summary>Where every piece is now, in the order of their numbers.</summary>
+        internal IEnumerable<PieceState> Describe()
+        {
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                PieceRecord record = site[i];
+                yield return new PieceState
+                {
+                    Type = record.Type,
+                    Place = record.Place,
+                    Carrier = record.Place == PiecePlace.Carried ? record.Carrier : 0,
+                    CellX = record.Place == PiecePlace.Fitted ? record.Fitted.Cell.X : 0,
+                    CellZ = record.Place == PiecePlace.Fitted ? record.Fitted.Cell.Z : 0,
+                    Turns = record.Place == PiecePlace.Fitted ? record.Fitted.Turns : 0,
+                    Position = record.Place == PiecePlace.Loose ? pieces[i].transform.position : Vector3.zero,
+                    Yaw = record.Place == PiecePlace.Loose ? pieces[i].transform.eulerAngles.y : 0f,
+                };
+            }
+        }
+
+        /// <summary>Makes this lot look like the host's. Only for a copy that follows the host.</summary>
+        /// <param name="handsOf">The hands of a player; null while that player's body has not arrived.</param>
+        internal void Mirror(IReadOnlyList<PieceState> states, bool isLocked, Func<int, Transform> handsOf)
+        {
+            bool roadChanged = isLocked != site.IsLocked;
+            site.MirrorLock(isLocked);
+            for (int i = 0; i < states.Count; i++)
+            {
+                PieceState state = states[i];
+                Transform hands = state.Place == PiecePlace.Carried ? handsOf(state.Carrier) : null;
+                bool isSame = i < mirrored.Count && mirrored[i].Equals(state);
+                if (isSame && (hands == null || pieces[i].transform.parent == hands))
+                {
+                    continue;
+                }
+
+                if (i == pieces.Count)
+                {
+                    pieces.Add(Instantiate(PrefabOf(state.Type), looseRoot));
+                }
+                else if (pieces[i].Type != state.Type)
+                {
+                    Destroy(pieces[i].gameObject);
+                    pieces[i] = Instantiate(PrefabOf(state.Type), looseRoot);
+                }
+
+                roadChanged |= state.Place == PiecePlace.Fitted || (i < site.Count && site.IsFitted(i));
+                Show(pieces[i], state, hands);
+                var placement = new PlacedTrackPiece(state.Type, new GridCell(state.CellX, state.CellZ), state.Turns);
+                site.Mirror(i, new PieceRecord(state.Type, state.Place, state.Carrier, placement), state.Place == PiecePlace.Loose
+                    ? CellsUnderKit(state.Type, state.Position, Quaternion.Euler(0f, state.Yaw, 0f))
+                    : Array.Empty<GridCell>());
+                if (i == mirrored.Count)
+                {
+                    mirrored.Add(state);
+                }
+                else
+                {
+                    mirrored[i] = state;
+                }
+            }
+
+            if (roadChanged)
+            {
+                RoadChanged?.Invoke();
+            }
+        }
+
+        void Show(TrackPiece piece, PieceState state, Transform hands)
+        {
+            SetSolid(piece, state.Place != PiecePlace.Carried);
+            switch (state.Place)
+            {
+                case PiecePlace.Carried when hands != null:
+                    Hold(piece, hands);
+                    break;
+                case PiecePlace.Loose:
+                    piece.transform.SetParent(looseRoot, false);
+                    piece.transform.localScale = KitSize;
+                    piece.transform.SetPositionAndRotation(state.Position, Quaternion.Euler(0f, state.Yaw, 0f));
+                    break;
+                case PiecePlace.Fitted:
+                    piece.transform.SetParent(transform, false);
+                    piece.transform.localScale = Vector3.one;
+                    piece.Place(new GridCell(state.CellX, state.CellZ), state.Turns);
+                    break;
+            }
+        }
+
+        /// <summary>In the middle of the hands. The carrier's own game turns it further, to match the preview.</summary>
+        void Hold(TrackPiece piece, Transform hands)
+        {
+            piece.transform.SetParent(hands, false);
+            piece.transform.localScale = KitSize;
+            piece.transform.SetLocalPositionAndRotation(-KitMiddle(piece.Type), Quaternion.identity);
+        }
+
+        TrackPiece PrefabOf(TrackPieceType type) => piecePrefabs.First(prefab => prefab.Type == type);
+
         /// <summary>Middle of a loose or carried piece, seen from its origin.</summary>
         public Vector3 KitMiddle(TrackPieceType type)
         {
@@ -181,8 +339,6 @@ namespace TrackTycoon.Gameplay.Building
         Vector3 KitSize => new Vector3(settings.KitScale, 1f, settings.KitScale);
 
         float KitWidth => TrackGrid.RoadWidth * settings.KitScale;
-
-        int NumberOf(TrackPiece piece) => pieces.IndexOf(piece);
 
         void Register(TrackPiece piece)
         {

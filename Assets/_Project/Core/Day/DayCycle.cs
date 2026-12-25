@@ -54,6 +54,7 @@ namespace TrackTycoon.Core.Day
         public float SecondsLeft { get; private set; }
         public bool SessionRunning { get; private set; }
         public int OrderedCount => ordered.Count;
+        public IReadOnlyList<TrackPieceType> Ordered => ordered;
 
         /// <summary>Ends the evening. The caller has made sure that the track is one closed lap.</summary>
         public bool Open()
@@ -138,6 +139,16 @@ namespace TrackTycoon.Core.Day
             var delivery = new List<TrackPieceType>(ordered);
             ordered.Clear();
             return delivery;
+        }
+
+        /// <summary>Takes over what the host's cycle says. Only for a copy that follows the host and never ticks.</summary>
+        public void Mirror(int day, DayPhase phase, float secondsLeft, IEnumerable<TrackPieceType> orders)
+        {
+            Day = day;
+            Phase = phase;
+            SecondsLeft = secondsLeft;
+            ordered.Clear();
+            ordered.AddRange(orders);
         }
 
         DayChange BeginEvening()

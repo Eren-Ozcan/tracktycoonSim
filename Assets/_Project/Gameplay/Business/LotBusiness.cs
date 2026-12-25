@@ -25,6 +25,10 @@ namespace TrackTycoon.Gameplay.Business
         KartFleet fleet;
 
         public event Action<Customer> CustomerArrived;
+        public event Action<Customer> CustomerLeft;
+
+        /// <summary>True while a player who has just joined is told about customers who came earlier.</summary>
+        public bool IsCatchingUp { get; private set; }
 
         public BusinessTuning Tuning => settings.Tuning;
         public int Money => books.Money;
@@ -44,6 +48,7 @@ namespace TrackTycoon.Gameplay.Business
             books = new Books(Tuning.StartMoney);
             service = new CustomerService(Tuning, books, Environment.TickCount);
             service.Arrived += customer => CustomerArrived?.Invoke(customer);
+            service.Left += customer => CustomerLeft?.Invoke(customer);
             Karts = Tuning.StartKarts;
         }
 
@@ -57,7 +62,16 @@ namespace TrackTycoon.Gameplay.Business
             return service.In(CustomerState.Queueing).Any() ? BuildRefusal.None : BuildRefusal.NobodyWaits;
         }
 
-        public void RequestTicket() => service.SellTicket();
+        public BuildRefusal RequestTicket()
+        {
+            BuildRefusal refusal = CanSellTicket();
+            if (refusal == BuildRefusal.None)
+            {
+                service.SellTicket();
+            }
+
+            return refusal;
+        }
 
         public BuildRefusal CanHandOut(int kart)
         {
@@ -69,12 +83,15 @@ namespace TrackTycoon.Gameplay.Business
             return service.In(CustomerState.HasTicket).Any() ? BuildRefusal.None : BuildRefusal.NobodyWaits;
         }
 
-        public void RequestKart(int kart)
+        public BuildRefusal RequestKart(int kart)
         {
-            if (kart < Karts)
+            BuildRefusal refusal = kart < Karts ? CanHandOut(kart) : BuildRefusal.Outdated;
+            if (refusal == BuildRefusal.None)
             {
                 service.HandOut(kart);
             }
+
+            return refusal;
         }
 
         public BuildRefusal CanBuyKart()
@@ -88,12 +105,15 @@ namespace TrackTycoon.Gameplay.Business
         }
 
         /// <summary>Pays for a kart that is there from the next evening on.</summary>
-        public void RequestBuyKart()
+        public BuildRefusal RequestBuyKart()
         {
-            if (CanBuyKart() == BuildRefusal.None && books.TrySpend(Expense.Karts, Tuning.KartPrice))
+            BuildRefusal refusal = CanBuyKart();
+            if (refusal == BuildRefusal.None && books.TrySpend(Expense.Karts, Tuning.KartPrice))
             {
                 KartsOrdered++;
             }
+
+            return refusal;
         }
 
         internal BuildRefusal CanPay(int amount) => amount <= books.Available ? BuildRefusal.None : BuildRefusal.NotEnoughMoney;
@@ -123,6 +143,19 @@ namespace TrackTycoon.Gameplay.Business
         }
 
         internal void CloseGate() => service.Close();
+
+        /// <summary>Takes over the host's money and customers. Only for a copy that follows the host.</summary>
+        /// <param name="lastDay">Numbers of the last finished day; empty before the first one is over.</param>
+        internal void Mirror(int money, int held, int karts, int kartsOrdered, IReadOnlyList<int> lastDay, IEnumerable<CustomerRecord> customers, bool isFirst)
+        {
+            books.Mirror(money, held);
+            Karts = karts;
+            KartsOrdered = kartsOrdered;
+            LastDay = lastDay.Count > 0 ? DaySummary.FromNumbers(lastDay) : null;
+            IsCatchingUp = isFirst;
+            service.Mirror(customers);
+            IsCatchingUp = false;
+        }
 
         internal void FinishDay()
         {

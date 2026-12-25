@@ -15,4 +15,7 @@ MonoBehaviour:
   lotScene: BuildLot
   maxPlayers: 4
   port: 7777
+  reachTolerance: 1.5
   networkPrefab: {fileID: 6863221913402532499, guid: 026d12e4fbe89564f9e69fc0572bebad, type: 3}
+  linkPrefab: {fileID: 207211223245835854, guid: 29b98d76eb1678c4dbf85f45c6299c13, type: 3}
+  moverPrefab: {fileID: 78887784790859890, guid: 67c490c0f7a8e224bb44d86a2fc85f13, type: 3}

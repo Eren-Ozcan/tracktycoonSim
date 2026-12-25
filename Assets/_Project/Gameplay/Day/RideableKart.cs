@@ -57,14 +57,18 @@ namespace TrackTycoon.Gameplay.Day
             return day.Site.CarriedBy(player) != null ? BuildRefusal.HandsFull : BuildRefusal.None;
         }
 
-        public override void Use(int player)
+        public override BuildRefusal Use(int player)
         {
-            if (CanEnter(player) == BuildRefusal.None)
+            BuildRefusal refusal = CanEnter(player);
+            if (refusal == BuildRefusal.None)
             {
                 Rider = player;
             }
+
+            return refusal;
         }
 
+        /// <summary>Pedals and wheel stay on the rider's own computer, which is the one that moves the kart.</summary>
         public void RequestDrive(int player, KartInput wanted)
         {
             if (player == Rider)
@@ -82,10 +86,25 @@ namespace TrackTycoon.Gameplay.Day
             }
         }
 
+        /// <summary>Takes over who sits in the host's kart. Only for a copy that follows the host.</summary>
+        internal void Mirror(int rider)
+        {
+            if (Rider != rider)
+            {
+                Rider = rider;
+                input = default;
+            }
+        }
+
         public void ReturnToParking() => kart.Teleport(parkedPosition, parkedRotation);
 
         void FixedUpdate()
         {
+            if (kart.IsFollowing)
+            {
+                return;
+            }
+
             kart.Drive(input);
             if (kart.Position.y < FallenBelow)
             {

@@ -26,6 +26,8 @@ namespace TrackTycoon.Gameplay.Karts
         Vector3[] wheelRest;
         KartInput input;
         float steer;
+        Vector3 followed;
+        RigidbodyInterpolation usualInterpolation;
 
         public KartSettings Settings => settings;
         public Vector3 Position => body.position;
@@ -34,9 +36,13 @@ namespace TrackTycoon.Gameplay.Karts
         /// <summary>Speed out of the nose; negative when rolling backwards.</summary>
         public float ForwardSpeed => Vector3.Dot(body.linearVelocity, Forward);
 
+        /// <summary>True while another computer works out where this kart is.</summary>
+        public bool IsFollowing => body.isKinematic;
+
         void Awake()
         {
             body = GetComponent<Rigidbody>();
+            usualInterpolation = body.interpolation;
             body.centerOfMass = Vector3.up * CentreOfMassHeight;
             wheelRest = new Vector3[wheels.Length];
             for (int i = 0; i < wheels.Length; i++)
@@ -53,10 +59,43 @@ namespace TrackTycoon.Gameplay.Karts
             transform.SetPositionAndRotation(position, rotation);
             body.position = position;
             body.rotation = rotation;
-            body.linearVelocity = Vector3.zero;
-            body.angularVelocity = Vector3.zero;
+            followed = Vector3.zero;
+            if (!IsFollowing)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+
             input = default;
             steer = 0f;
+        }
+
+        /// <summary>Goes where the same kart is on another computer instead of driving by itself.</summary>
+        public void Follow(Vector3 position, Quaternion rotation)
+        {
+            body.isKinematic = true;
+            // The physics would draw it between two places of its own.
+            body.interpolation = RigidbodyInterpolation.None;
+            if (Time.deltaTime > 0f)
+            {
+                followed = (position - transform.position) / Time.deltaTime;
+            }
+
+            transform.SetPositionAndRotation(position, rotation);
+            body.position = position;
+            body.rotation = rotation;
+        }
+
+        /// <summary>Drives by itself again, and rolls on as fast as it came.</summary>
+        public void StopFollowing()
+        {
+            if (IsFollowing)
+            {
+                body.isKinematic = false;
+                body.interpolation = usualInterpolation;
+                body.linearVelocity = followed;
+                input = default;
+            }
         }
 
         public void SetPaint(Color color)
@@ -82,7 +121,7 @@ namespace TrackTycoon.Gameplay.Karts
                 }
             }
 
-            if (touching >= 2)
+            if (touching >= 2 && !IsFollowing)
             {
                 ApplyTyres(groundNormal.normalized, deltaTime);
             }
@@ -110,7 +149,7 @@ namespace TrackTycoon.Gameplay.Karts
             float pressed = (travel - drop) / travel;
             float rising = Vector3.Dot(body.GetPointVelocity(origin), up);
             float push = pressed * Physics.gravity.magnitude - rising * settings.Handling.SuspensionDamping;
-            if (push > 0f)
+            if (push > 0f && !IsFollowing)
             {
                 body.AddForceAtPosition(up * (push * body.mass / wheels.Length), origin);
             }

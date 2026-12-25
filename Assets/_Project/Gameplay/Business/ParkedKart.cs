@@ -1,3 +1,4 @@
+using TrackTycoon.Core.Building;
 using TrackTycoon.Gameplay.Karts;
 using UnityEngine;
 
@@ -12,16 +13,26 @@ namespace TrackTycoon.Gameplay.Business
         [Tooltip("Shown while a customer sits in it.")]
         [SerializeField] GameObject driver;
 
+        bool isTaken;
+
         public LotBusiness Business => business;
         public int Number => number;
 
-        void Awake() => GetComponent<Kart>().SetPaint(KartFleet.ColorOf(number));
+        void Awake()
+        {
+            GetComponent<Kart>().SetPaint(KartFleet.ColorOf(number));
+            ShowDriver(isTaken);
+        }
 
         // Switched off while it is out on the track, so it always comes back empty.
-        void OnEnable() => ShowDriver(false);
+        void OnDisable() => ShowDriver(false);
 
-        public void ShowDriver(bool sitsInIt) => driver.SetActive(sitsInIt);
+        public void ShowDriver(bool sitsInIt)
+        {
+            isTaken = sitsInIt;
+            driver.SetActive(sitsInIt);
+        }
 
-        public override void Use(int player) => business.RequestKart(number);
+        public override BuildRefusal Use(int player) => business.RequestKart(number);
     }
 }

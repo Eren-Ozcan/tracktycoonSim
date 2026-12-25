@@ -290,5 +290,76 @@ namespace TrackTycoon.Tests
             Assert.That(service.SellTicket(), Is.True);
             Assert.That(service.HandOut(0) && service.HandOut(1), Is.True);
         }
+
+        [Test]
+        public void Copy_KnowsTheSameCustomers_AndHearsTheirVerdict()
+        {
+            var copy = new CustomerService(tuning, new Books(0), 2);
+            var arrived = new List<Customer>();
+            copy.Arrived += arrived.Add;
+            var left = new List<Customer>();
+            service.Left += left.Add;
+            void Follow() => copy.Mirror(service.Customers.Concat(left).Select(CustomerRecord.Of));
+
+            service.Open(CharacterOf(Oval));
+            for (int i = 0; i < 3; i++)
+            {
+                service.Tick(tuning.ArrivalSeconds, true, 3);
+            }
+
+            Assert.That(service.Customers.Count, Is.GreaterThan(1));
+            service.SellTicket();
+            service.HandOut(2);
+            Follow();
+            Follow();
+            Assert.That(arrived.Count, Is.EqualTo(service.Customers.Count), "Nobody arrives twice.");
+            Assert.That(copy.Customers.Select(CustomerRecord.Of), Is.EqualTo(service.Customers.Select(CustomerRecord.Of)));
+            Customer rider = copy.Customers[0];
+            Assert.That((rider.State, rider.Kart), Is.EqualTo((CustomerState.Seated, 2)));
+
+            service.StartSession();
+            service.EndSession();
+            Follow();
+            Assert.That(rider.State, Is.EqualTo(CustomerState.Leaving), "The same object, so a figure can hold on to it.");
+            Assert.That(rider.Verdict, Is.EqualTo(left[0].Verdict));
+            Assert.That(copy.Customers, Has.None.EqualTo(rider));
+
+            var late = new CustomerService(tuning, new Books(0), 3);
+            late.Arrived += arrived.Add;
+            arrived.Clear();
+            late.Mirror(service.Customers.Concat(left).Select(CustomerRecord.Of));
+            Assert.That(arrived.Select(customer => customer.Id), Is.EqualTo(service.Customers.Select(customer => customer.Id)), "Whoever is leaving already is not shown again.");
+        }
+
+        [Test]
+        public void CustomersOfAKind_TakeTurnsWithTheirLooks()
+        {
+            var arrived = new List<Customer>();
+            service.Arrived += arrived.Add;
+            service.Open(CharacterOf(Oval));
+            for (int i = 0; i < 12; i++)
+            {
+                service.Tick(tuning.ArrivalSeconds, true, 3);
+                service.SellTicket();
+            }
+
+            Assert.That(arrived.Select(customer => customer.Id), Is.Unique);
+            foreach (IGrouping<CustomerType, Customer> kind in arrived.GroupBy(customer => customer.Type))
+            {
+                Assert.That(kind.Select(customer => customer.Look), Is.EqualTo(Enumerable.Range(0, kind.Count())));
+            }
+        }
+
+        [Test]
+        public void DaySummary_ComesBackFromItsNumbers()
+        {
+            books.SellTicket(20);
+            books.TrySpend(Expense.Fuel, 4);
+            books.TrySpend(Expense.Karts, 100);
+            DaySummary day = books.CloseDay();
+            DaySummary copy = DaySummary.FromNumbers(day.ToNumbers());
+            Assert.That(copy.ToNumbers(), Is.EqualTo(day.ToNumbers()));
+            Assert.That((copy.TicketsSold, copy.Net, copy.Spent(Expense.Karts)), Is.EqualTo((1, -84, 100)));
+        }
     }
 }

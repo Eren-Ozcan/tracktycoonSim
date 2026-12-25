@@ -3,6 +3,8 @@
     "rootNamespace": "TrackTycoon.Gameplay",
     "references": [
         "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.Collections",
         "TrackTycoon.Core"
     ],
     "includePlatforms": [],

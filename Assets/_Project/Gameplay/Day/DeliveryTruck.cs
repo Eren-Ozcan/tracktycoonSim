@@ -45,6 +45,13 @@ namespace TrackTycoon.Gameplay.Day
             }
         }
 
+        /// <summary>Shows or hides a truck that only follows the host's.</summary>
+        internal void Mirror(bool isBusy)
+        {
+            IsBusy = isBusy;
+            body.SetActive(isBusy);
+        }
+
         IEnumerator Drive()
         {
             IsBusy = true;

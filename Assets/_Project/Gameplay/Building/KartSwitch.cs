@@ -1,3 +1,4 @@
+using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Day;
 using TrackTycoon.Gameplay.Day;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace TrackTycoon.Gameplay.Building
         [SerializeField] float leverAngle = 35f;
 
         public DayManager Day => day;
+        public override int Look => (int)day.Phase;
 
         void Start()
         {
@@ -27,17 +29,7 @@ namespace TrackTycoon.Gameplay.Building
             }
         }
 
-        public override void Use(int player)
-        {
-            if (day.Phase == DayPhase.Evening)
-            {
-                day.RequestOpen();
-            }
-            else
-            {
-                day.RequestClose();
-            }
-        }
+        public override BuildRefusal Use(int player) => day.Phase == DayPhase.Evening ? day.RequestOpen() : day.RequestClose();
 
         void Refresh() => lever.localRotation = Quaternion.Euler(day.Phase == DayPhase.Open ? leverAngle : -leverAngle, 0f, 0f);
     }

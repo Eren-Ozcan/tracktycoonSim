@@ -34,6 +34,10 @@ namespace TrackTycoon.Core.Building
         /// <summary>No customer waits for this.</summary>
         NobodyWaits,
         EnoughKarts,
+        /// <summary>The host saw the player stand too far away.</summary>
+        TooFar,
+        /// <summary>It changed before the request reached the host, so the player asked for something else than they saw.</summary>
+        Outdated,
     }
 
     /// <summary>The cells that belong to the player's lot. Both corners are included.</summary>
@@ -54,17 +58,10 @@ namespace TrackTycoon.Core.Building
     /// </summary>
     public sealed class TrackSite
     {
-        enum Place
-        {
-            Loose,
-            Carried,
-            Fitted,
-        }
-
         sealed class Piece
         {
             public TrackPieceType Type;
-            public Place Place;
+            public PiecePlace Place;
             public int Carrier;
             public GridCell[] LooseCells;
             public PlacedTrackPiece Fitted;
@@ -84,27 +81,51 @@ namespace TrackTycoon.Core.Building
         /// <summary>Adds a loose piece that touches these cells and returns its number.</summary>
         public int AddLoose(TrackPieceType type, params GridCell[] cells)
         {
-            pieces.Add(new Piece { Type = type, Place = Place.Loose, LooseCells = cells });
+            pieces.Add(new Piece { Type = type, Place = PiecePlace.Loose, LooseCells = cells });
             return pieces.Count - 1;
         }
 
         /// <summary>Adds a piece that is already part of the road and returns its number.</summary>
         public int AddFitted(PlacedTrackPiece placement)
         {
-            pieces.Add(new Piece { Type = placement.Type, Place = Place.Fitted, Fitted = placement });
+            pieces.Add(new Piece { Type = placement.Type, Place = PiecePlace.Fitted, Fitted = placement });
             return pieces.Count - 1;
         }
 
-        public bool IsFitted(int piece) => pieces[piece].Place == Place.Fitted;
+        public int Count => pieces.Count;
+
+        public PieceRecord this[int piece] => new PieceRecord(pieces[piece].Type, pieces[piece].Place, pieces[piece].Carrier, pieces[piece].Fitted);
+
+        /// <summary>
+        /// Takes over what the host's site says about a piece, without asking any rule. Only for a copy that
+        /// follows the host; the number may be the next free one.
+        /// </summary>
+        /// <param name="looseCells">Every cell it touches while it is loose.</param>
+        public void Mirror(int piece, PieceRecord record, params GridCell[] looseCells)
+        {
+            var copy = new Piece { Type = record.Type, Place = record.Place, Carrier = record.Carrier, Fitted = record.Fitted, LooseCells = looseCells };
+            if (piece == pieces.Count)
+            {
+                pieces.Add(copy);
+            }
+            else
+            {
+                pieces[piece] = copy;
+            }
+        }
+
+        public void MirrorLock(bool isLocked) => IsLocked = isLocked;
+
+        public bool IsFitted(int piece) => pieces[piece].Place == PiecePlace.Fitted;
 
         /// <summary>The piece this player carries, or -1.</summary>
-        public int CarriedBy(int player) => pieces.FindIndex(piece => piece.Place == Place.Carried && piece.Carrier == player);
+        public int CarriedBy(int player) => pieces.FindIndex(piece => piece.Place == PiecePlace.Carried && piece.Carrier == player);
 
-        public bool SomeoneCarries => pieces.Any(piece => piece.Place == Place.Carried);
+        public bool SomeoneCarries => pieces.Any(piece => piece.Place == PiecePlace.Carried);
 
         public TrackReport Validate()
         {
-            return TrackValidator.Validate(pieces.Where(piece => piece.Place == Place.Fitted).Select(piece => piece.Fitted).ToList());
+            return TrackValidator.Validate(pieces.Where(piece => piece.Place == PiecePlace.Fitted).Select(piece => piece.Fitted).ToList());
         }
 
         public BuildRefusal CanTake(int player, int piece)
@@ -116,8 +137,8 @@ namespace TrackTycoon.Core.Building
 
             switch (pieces[piece].Place)
             {
-                case Place.Carried: return BuildRefusal.PieceInUse;
-                case Place.Fitted when IsLocked: return BuildRefusal.TrackLocked;
+                case PiecePlace.Carried: return BuildRefusal.PieceInUse;
+                case PiecePlace.Fitted when IsLocked: return BuildRefusal.TrackLocked;
                 default: return BuildRefusal.None;
             }
         }
@@ -128,7 +149,7 @@ namespace TrackTycoon.Core.Building
             BuildRefusal refusal = CanTake(player, piece);
             if (refusal == BuildRefusal.None)
             {
-                pieces[piece].Place = Place.Carried;
+                pieces[piece].Place = PiecePlace.Carried;
                 pieces[piece].Carrier = player;
             }
 
@@ -154,12 +175,12 @@ namespace TrackTycoon.Core.Building
                 return BuildRefusal.OutsideLot;
             }
 
-            if (pieces.Any(piece => piece.Place == Place.Fitted && piece.Fitted.OccupiedCells().Any(cells.Contains)))
+            if (pieces.Any(piece => piece.Place == PiecePlace.Fitted && piece.Fitted.OccupiedCells().Any(cells.Contains)))
             {
                 return BuildRefusal.Overlap;
             }
 
-            return pieces.Any(piece => piece.Place == Place.Loose && piece.LooseCells.Any(cells.Contains))
+            return pieces.Any(piece => piece.Place == PiecePlace.Loose && piece.LooseCells.Any(cells.Contains))
                 ? BuildRefusal.LoosePieceInTheWay
                 : BuildRefusal.None;
         }
@@ -171,7 +192,7 @@ namespace TrackTycoon.Core.Building
             if (refusal == BuildRefusal.None)
             {
                 Piece piece = pieces[CarriedBy(player)];
-                piece.Place = Place.Fitted;
+                piece.Place = PiecePlace.Fitted;
                 piece.Fitted = new PlacedTrackPiece(piece.Type, cell, quarterTurns);
             }
 
@@ -186,7 +207,7 @@ namespace TrackTycoon.Core.Building
                 return BuildRefusal.HandsEmpty;
             }
 
-            return pieces.Any(piece => piece.Place == Place.Fitted && piece.Fitted.OccupiedCells().Any(cells.Contains))
+            return pieces.Any(piece => piece.Place == PiecePlace.Fitted && piece.Fitted.OccupiedCells().Any(cells.Contains))
                 ? BuildRefusal.OnTheRoad
                 : BuildRefusal.None;
         }
@@ -198,7 +219,7 @@ namespace TrackTycoon.Core.Building
             if (refusal == BuildRefusal.None)
             {
                 Piece piece = pieces[CarriedBy(player)];
-                piece.Place = Place.Loose;
+                piece.Place = PiecePlace.Loose;
                 piece.LooseCells = cells;
             }
 

@@ -1,3 +1,4 @@
+using TrackTycoon.Core.Building;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Business
@@ -9,6 +10,6 @@ namespace TrackTycoon.Gameplay.Business
 
         public LotBusiness Business => business;
 
-        public override void Use(int player) => business.RequestTicket();
+        public override BuildRefusal Use(int player) => business.RequestTicket();
     }
 }

@@ -16393,6 +16393,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TrackTycoon.Player::TrackTycoon.Player.BuildHud
   hint: {fileID: 1264699135}
+  session: {fileID: 1083376477}
 --- !u!114 &2031668617
 MonoBehaviour:
   m_ObjectHideFlags: 0

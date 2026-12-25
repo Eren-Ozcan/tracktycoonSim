@@ -146,5 +146,35 @@ namespace TrackTycoon.Tests
                 Assert.That(middle.DistanceTo(spot), Is.LessThan(TrackGrid.CellSize * 0.75f), $"{turns} turns");
             }
         }
+
+        [Test]
+        public void Copy_FollowsTheHost_ThroughEveryPlaceOfAPiece()
+        {
+            BuildSmallestLap();
+            int loose = site.AddLoose(TrackPieceType.WideCorner, Pile);
+            var copy = new TrackSite(new LotArea { MinX = -4, MinZ = 0, MaxX = 4, MaxZ = 8 });
+            void Follow()
+            {
+                for (int i = 0; i < site.Count; i++)
+                {
+                    copy.Mirror(i, site[i], Pile);
+                }
+
+                copy.MirrorLock(site.IsLocked);
+            }
+
+            Follow();
+            Assert.That(copy.Count, Is.EqualTo(site.Count));
+            Assert.That(copy.Validate().IsValid, Is.True);
+            site.Take(Friend, loose);
+            Follow();
+            Assert.That(copy.CarriedBy(Friend), Is.EqualTo(loose));
+            Assert.That(copy.CanTake(Me, loose), Is.EqualTo(BuildRefusal.PieceInUse));
+            site.PutDown(Friend, Pile);
+            site.Lock();
+            Follow();
+            Assert.That((copy.SomeoneCarries, copy.IsLocked), Is.EqualTo((false, true)));
+            Assert.That(copy.CanTake(Me, 0), Is.EqualTo(BuildRefusal.TrackLocked));
+        }
     }
 }

@@ -1,3 +1,4 @@
+using TrackTycoon.Core.Building;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Business
@@ -13,6 +14,6 @@ namespace TrackTycoon.Gameplay.Business
         // Texts move to localization in Step 8.
         void Start() => sign.text = $"YENİ KART\n{business.Tuning.KartPrice}";
 
-        public override void Use(int player) => business.RequestBuyKart();
+        public override BuildRefusal Use(int player) => business.RequestBuyKart();
     }
 }

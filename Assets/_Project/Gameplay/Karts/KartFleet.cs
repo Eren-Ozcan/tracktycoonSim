@@ -27,6 +27,7 @@ namespace TrackTycoon.Gameplay.Karts
         [SerializeField] bool openOnStart = true;
 
         readonly List<Kart> karts = new List<Kart>();
+        readonly List<int> numbers = new List<int>();
         readonly List<KartDriver> drivers = new List<KartDriver>();
         TrafficState[] states;
         TrafficOrder[] orders;
@@ -39,6 +40,8 @@ namespace TrackTycoon.Gameplay.Karts
         public RacingLine Line { get; private set; }
         public SpeedPlan Plan => plan;
         public IReadOnlyList<Kart> Karts => karts;
+        /// <summary>Which kart of the lot each of <see cref="Karts"/> is.</summary>
+        public IReadOnlyList<int> Numbers => numbers;
         public IReadOnlyList<KartDriver> Drivers => drivers;
 
         /// <summary>Karts put back on the road since opening.</summary>
@@ -90,11 +93,11 @@ namespace TrackTycoon.Gameplay.Karts
         public void SendOut(int count) => SendOut(Enumerable.Range(0, count).ToList());
 
         /// <summary>Lines karts up behind the start line of the prepared track; they drive off at once.</summary>
-        /// <param name="numbers">Which karts these are. The number decides the colour.</param>
-        public void SendOut(IReadOnlyList<int> numbers)
+        /// <param name="numbersOut">Which karts these are. The number decides the colour.</param>
+        public void SendOut(IReadOnlyList<int> numbersOut)
         {
             Close();
-            int count = numbers.Count;
+            int count = numbersOut.Count;
             traffic = new TrafficDirector(Line, settings.Specs, settings.Driver);
             states = new TrafficState[count];
             orders = new TrafficOrder[count];
@@ -104,16 +107,35 @@ namespace TrackTycoon.Gameplay.Karts
                 // The slowest starts in front, so there is something to pass.
                 float pace = count > 1 ? Mathf.Lerp(settings.Driver.SlowestPace, 1f, i / (count - 1f)) : 1f;
                 float distance = Line.Wrap(-spacing * (i + 0.5f));
-                Kart kart = Instantiate(kartPrefab, transform);
-                kart.name = $"Kart {numbers[i] + 1}";
-                kart.SetPaint(ColorOf(numbers[i]));
+                Kart kart = Add(numbersOut[i]);
                 PoseAt(distance, out Vector3 position, out Quaternion rotation);
                 kart.Teleport(position, rotation);
-                karts.Add(kart);
                 drivers.Add(new KartDriver(Line, plan, settings.Specs, settings.Driver, pace, distance));
             }
 
             IsOpen = true;
+        }
+
+        /// <summary>Brings one kart onto the track. Called on its own for a copy that follows the host, where nothing here drives it.</summary>
+        internal Kart Add(int number)
+        {
+            Kart kart = Instantiate(kartPrefab, transform);
+            kart.name = $"Kart {number + 1}";
+            kart.SetPaint(ColorOf(number));
+            karts.Add(kart);
+            numbers.Add(number);
+            return kart;
+        }
+
+        internal void Remove(Kart kart)
+        {
+            int index = karts.IndexOf(kart);
+            if (index >= 0)
+            {
+                karts.RemoveAt(index);
+                numbers.RemoveAt(index);
+                Destroy(kart.gameObject);
+            }
         }
 
         public static Color ColorOf(int number) => Color.HSVToRGB(Mathf.Repeat(number / (float)Colors, 1f), 0.7f, 0.9f);
@@ -127,6 +149,7 @@ namespace TrackTycoon.Gameplay.Karts
             }
 
             karts.Clear();
+            numbers.Clear();
             drivers.Clear();
             Rescues = 0;
             IsOpen = false;

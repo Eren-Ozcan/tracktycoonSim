@@ -25,13 +25,15 @@ namespace TrackTycoon.Gameplay.Business
         [SerializeField] Color sadColor = new Color(0.85f, 0.25f, 0.2f);
 
         const float PlatePadding = 0.09f;
-        const int MoodLevels = 3;
-        const float MoodLevelHeight = 0.34f;
+        const float MoodRiseSpeed = 2f;
 
         MeshRenderer moodRenderer;
         float speed;
         float walked;
         bool isHappy;
+        bool appears;
+        Vector3 moodRest;
+        float moodLift;
 
         public bool HasArrived { get; private set; }
         public bool ShowsMood => mood.gameObject.activeSelf;
@@ -40,10 +42,10 @@ namespace TrackTycoon.Gameplay.Business
         {
             speed = walkSpeed;
             moodRenderer = mood.GetComponent<MeshRenderer>();
+            moodRest = mood.transform.localPosition;
             mood.gameObject.SetActive(false);
         }
 
-        /// <summary>Counted instead of random, so that two of a kind in a row never look the same.</summary>
         public void Wear(int number)
         {
             if (looks.Length > 0)
@@ -52,13 +54,34 @@ namespace TrackTycoon.Gameplay.Business
             }
         }
 
-        /// <summary>Those who leave together came one after another, so their moods hang at different heights.</summary>
-        public void HangMood(int number) => mood.transform.localPosition += Vector3.up * (number % MoodLevels * MoodLevelHeight);
+        /// <summary>Stands at once where it is told to go next, for somebody who comes to see a lot full of customers.</summary>
+        public void Appear() => appears = true;
+
+        /// <summary>Middle of the mood text while nothing makes it rise, in world space.</summary>
+        public Vector3 MoodCentre => transform.TransformPoint(moodRest) + Vector3.up * moodRenderer.localBounds.center.y;
+
+        /// <summary>Half the size of the strip behind the mood text.</summary>
+        public Vector2 MoodExtents
+        {
+            get
+            {
+                Vector3 letters = moodRenderer.localBounds.extents;
+                return new Vector2(letters.x + PlatePadding, letters.y + PlatePadding * 0.5f);
+            }
+        }
+
+        /// <summary>Lets the mood text rise over nearer ones, or sink back when they are gone.</summary>
+        public void LiftMood(float height)
+        {
+            moodLift = Mathf.MoveTowards(moodLift, height, MoodRiseSpeed * Time.deltaTime);
+            mood.transform.localPosition = moodRest + Vector3.up * moodLift;
+        }
 
         public void WalkTo(Vector3 target, Vector3 facing)
         {
             Vector3 before = transform.position;
-            transform.position = Vector3.MoveTowards(before, target, speed * Time.deltaTime);
+            transform.position = appears ? target : Vector3.MoveTowards(before, target, speed * Time.deltaTime);
+            appears = false;
             HasArrived = transform.position == target;
             Vector3 heading = HasArrived ? facing : target - before;
             heading.y = 0f;

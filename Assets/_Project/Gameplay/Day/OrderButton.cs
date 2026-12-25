@@ -1,3 +1,4 @@
+using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Track;
 using UnityEngine;
 
@@ -12,6 +13,6 @@ namespace TrackTycoon.Gameplay.Day
         public DayManager Day => day;
         public TrackPieceType Type => type;
 
-        public override void Use(int player) => day.RequestOrder(type);
+        public override BuildRefusal Use(int player) => day.RequestOrder(type);
     }
 }

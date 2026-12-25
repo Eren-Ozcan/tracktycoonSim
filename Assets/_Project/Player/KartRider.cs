@@ -1,5 +1,6 @@
 using TrackTycoon.Core.Karts;
 using TrackTycoon.Gameplay.Day;
+using TrackTycoon.Gameplay.Session;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -18,6 +19,8 @@ namespace TrackTycoon.Player
         [SerializeField] InputActionAsset inputActions;
         [SerializeField] Transform eyes;
 
+        LotSession lot;
+        PlayerBody person;
         RideableKart kart;
         FirstPersonController walker;
         Builder builder;
@@ -41,13 +44,27 @@ namespace TrackTycoon.Player
             exit = map.FindAction("Exit", throwIfNotFound: true);
         }
 
-        internal void Enter(RideableKart lotKart) => kart = lotKart;
+        internal void Enter(LotSession session, PlayerBody self)
+        {
+            lot = session;
+            person = self;
+            kart = session.PlayerKart;
+        }
+
+        /// <summary>The body is about to vanish; the eyes go with it instead of staying behind in the kart.</summary>
+        internal void TakeEyesBack()
+        {
+            if (IsRiding && gameObject.scene.isLoaded)
+            {
+                eyes.SetParent(neck, false);
+            }
+        }
 
         void OnDisable() => map?.Disable();
 
         void Update()
         {
-            bool shouldRide = kart.Rider == builder.PlayerNumber;
+            bool shouldRide = kart.Rider == person.Number;
             if (shouldRide != IsRiding)
             {
                 if (shouldRide)
@@ -66,10 +83,10 @@ namespace TrackTycoon.Player
             }
 
             Vector2 wanted = drive.ReadValue<Vector2>();
-            kart.RequestDrive(builder.PlayerNumber, new KartInput { Throttle = wanted.y, Steer = wanted.x });
+            kart.RequestDrive(person.Number, new KartInput { Throttle = wanted.y, Steer = wanted.x });
             if (exit.WasPressedThisFrame())
             {
-                kart.RequestExit(builder.PlayerNumber);
+                lot.Link.ExitKart();
             }
         }
 
@@ -93,7 +110,7 @@ namespace TrackTycoon.Player
         {
             IsRiding = false;
             map.Disable();
-            transform.SetPositionAndRotation(FreeSpotBeside(), Quaternion.Euler(0f, kart.transform.eulerAngles.y, 0f));
+            person.StandAt(FreeSpotBeside(), Quaternion.Euler(0f, kart.transform.eulerAngles.y, 0f));
             eyes.SetParent(neck, false);
             eyes.SetLocalPositionAndRotation(eyesPosition, Quaternion.identity);
             body.enabled = true;

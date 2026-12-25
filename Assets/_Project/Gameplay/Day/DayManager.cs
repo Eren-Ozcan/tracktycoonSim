@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Business;
@@ -34,9 +35,12 @@ namespace TrackTycoon.Gameplay.Day
         public DayPhase Phase => cycle.Phase;
         public float SecondsLeft => cycle.SecondsLeft;
         public int OrderedCount => cycle.OrderedCount;
+        public IReadOnlyList<TrackPieceType> Ordered => cycle.Ordered;
         public int TruckCapacity => settings.Tuning.TruckCapacity;
         public BuildSite Site => site;
         public LotBusiness Business => business;
+        public KartFleet Fleet => fleet;
+        public DeliveryTruck Truck => truck;
 
         void Awake()
         {
@@ -102,13 +106,16 @@ namespace TrackTycoon.Gameplay.Day
         }
 
         /// <summary>Lets nobody new onto the track; evening begins when the running session is over.</summary>
-        public void RequestClose()
+        public BuildRefusal RequestClose()
         {
-            if (cycle.Close())
+            if (!cycle.Close())
             {
-                business.CloseGate();
-                PhaseChanged?.Invoke();
+                return BuildRefusal.Outdated;
             }
+
+            business.CloseGate();
+            PhaseChanged?.Invoke();
+            return BuildRefusal.None;
         }
 
         public BuildRefusal CanOrder()
@@ -127,6 +134,20 @@ namespace TrackTycoon.Gameplay.Day
             }
 
             return refusal;
+        }
+
+        /// <summary>
+        /// Takes over the host's clock. Only for a copy that follows the host, which has this component switched
+        /// off so that its clock never runs. Comes after everything else, so listeners find the whole new state.
+        /// </summary>
+        internal void Mirror(int day, DayPhase phase, float secondsLeft, IEnumerable<TrackPieceType> orders, bool isFirst)
+        {
+            bool isNews = isFirst || phase != cycle.Phase;
+            cycle.Mirror(day, phase, secondsLeft, orders);
+            if (isNews)
+            {
+                PhaseChanged?.Invoke();
+            }
         }
 
         void Apply(DayChange change)

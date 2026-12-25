@@ -14,6 +14,7 @@ namespace TrackTycoon.Core.Business
         readonly Books books;
         readonly Random random;
         readonly List<Customer> customers = new List<Customer>();
+        readonly int[] came = new int[Enum.GetValues(typeof(CustomerType)).Length];
         TrackCharacter track;
         float nextArrival;
         float gathered;
@@ -27,6 +28,9 @@ namespace TrackTycoon.Core.Business
         }
 
         public event Action<Customer> Arrived;
+
+        /// <summary>Raised when somebody turns to go, with or without a verdict.</summary>
+        public event Action<Customer> Left;
 
         /// <summary>Everyone on the lot in order of arrival, without those who are on their way out.</summary>
         public IReadOnlyList<Customer> Customers => customers;
@@ -53,7 +57,9 @@ namespace TrackTycoon.Core.Business
             if (isOpen && nextArrival <= 0f && In(CustomerState.Queueing).Count() < tuning.QueueSpots)
             {
                 nextArrival = tuning.ArrivalSeconds;
-                var customer = new Customer(random.NextDouble() < tuning.FamilyShare ? CustomerType.Family : CustomerType.SpeedFan);
+                CustomerType type = random.NextDouble() < tuning.FamilyShare ? CustomerType.Family : CustomerType.SpeedFan;
+                var customer = new Customer(came.Sum(), type, came[(int)type]);
+                came[(int)type]++;
                 customers.Add(customer);
                 Arrived?.Invoke(customer);
             }
@@ -154,6 +160,7 @@ namespace TrackTycoon.Core.Business
                     // Came just before closing: no reason to complain, and not counted as a visitor.
                     customer.State = CustomerState.Leaving;
                     customers.Remove(customer);
+                    Left?.Invoke(customer);
                 }
             }
         }
@@ -176,6 +183,47 @@ namespace TrackTycoon.Core.Business
             customer.Kart = -1;
             customers.Remove(customer);
             books.Today.AddVisitor(customer.Type, verdict);
+            Left?.Invoke(customer);
+        }
+
+        /// <summary>
+        /// Takes over the host's customers. Only for a copy that follows the host and never ticks. Customers keep
+        /// their object for as long as they are known, so whoever shows them can hold on to it.
+        /// </summary>
+        /// <param name="records">In order of arrival. Those who are leaving stay in it for a while, to pass on their verdict.</param>
+        public void Mirror(IEnumerable<CustomerRecord> records)
+        {
+            Dictionary<int, Customer> known = customers.ToDictionary(customer => customer.Id);
+            customers.Clear();
+            foreach (CustomerRecord record in records)
+            {
+                bool isKnown = known.TryGetValue(record.Id, out Customer customer);
+                if (!isKnown && record.State == CustomerState.Leaving)
+                {
+                    // Already gone here, or left before this copy existed.
+                    continue;
+                }
+
+                customer = customer ?? new Customer(record.Id, record.Type, record.Look);
+                known.Remove(record.Id);
+                customer.State = record.State;
+                customer.Kart = record.Kart;
+                customer.Verdict = record.Verdict;
+                if (record.State != CustomerState.Leaving)
+                {
+                    customers.Add(customer);
+                }
+
+                if (!isKnown)
+                {
+                    Arrived?.Invoke(customer);
+                }
+            }
+
+            foreach (Customer missed in known.Values)
+            {
+                missed.State = CustomerState.Leaving;
+            }
         }
     }
 }

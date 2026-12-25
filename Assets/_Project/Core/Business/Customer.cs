@@ -89,11 +89,17 @@ namespace TrackTycoon.Core.Business
     /// <summary>One visitor of the lot. Only <see cref="CustomerService"/> changes it.</summary>
     public sealed class Customer
     {
-        public Customer(CustomerType type)
+        public Customer(int id, CustomerType type, int look)
         {
+            Id = id;
             Type = type;
+            Look = look;
         }
 
+        /// <summary>Never given out twice, so every player's copy means the same customer by it.</summary>
+        public int Id { get; }
+        /// <summary>How many of this type came before. Counted instead of random, so that two of a kind in a row never look the same.</summary>
+        public int Look { get; }
         public CustomerType Type { get; }
         public CustomerState State { get; internal set; } = CustomerState.Queueing;
         /// <summary>Seconds from arriving until the kart left.</summary>

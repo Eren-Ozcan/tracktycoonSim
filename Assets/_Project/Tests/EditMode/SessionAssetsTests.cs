@@ -65,5 +65,33 @@ namespace TrackTycoon.Tests
         }
 
         static uint IdOf(NetworkObject networked) => new SerializedObject(networked).FindProperty("GlobalObjectIdHash").uintValue;
+
+        [Test]
+        public void EverythingThatIsSpawned_IsKnownToEveryPlayer()
+        {
+            NetworkConfig config = Settings.NetworkPrefab.NetworkConfig;
+            Assert.That(config.EnableSceneManagement, Is.False, "Every player loads the lot; the network only fills it.");
+            foreach (GameObject prefab in new[] { Settings.LinkPrefab.gameObject, Settings.MoverPrefab.gameObject })
+            {
+                Assert.That(config.Prefabs.NetworkPrefabsLists.Any(list => list.Contains(prefab)), Is.True, prefab.name);
+            }
+
+            Assert.That(Settings.MoverPrefab.GetComponent<NetworkObject>().DontDestroyWithOwner, Is.True, "The kart stays when its rider leaves.");
+        }
+
+        [Test]
+        public void NothingInTheLotScene_IsNetworked()
+        {
+            var scene = EditorSceneManager.OpenScene(LotPath, OpenSceneMode.Additive);
+            try
+            {
+                Assert.That(scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<NetworkObject>(true)), Is.Empty,
+                    "A player who joins would lose it: without scene management the network removes it.");
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
     }
 }

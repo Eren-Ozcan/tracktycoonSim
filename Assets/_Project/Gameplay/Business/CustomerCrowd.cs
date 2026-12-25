@@ -8,6 +8,9 @@ namespace TrackTycoon.Gameplay.Business
     /// <summary>Gives every customer a figure and sends it to where the customer's state says it belongs.</summary>
     public sealed class CustomerCrowd : MonoBehaviour
     {
+        const float MoodGap = 0.04f;
+        const float MostMoodLift = 1.6f;
+
         [SerializeField] LotBusiness business;
         [SerializeField] KartPark park;
         [Tooltip("One for each customer type, in the order of the enum.")]
@@ -21,9 +24,6 @@ namespace TrackTycoon.Gameplay.Business
         [SerializeField] float spacing = 1.2f;
 
         readonly Dictionary<Customer, CustomerFigure> figures = new Dictionary<Customer, CustomerFigure>();
-        int[] welcomed;
-
-        void Awake() => welcomed = new int[figurePrefabs.Length];
 
         void OnEnable() => business.CustomerArrived += Welcome;
 
@@ -31,10 +31,14 @@ namespace TrackTycoon.Gameplay.Business
 
         void Welcome(Customer customer)
         {
-            int type = (int)customer.Type;
-            CustomerFigure figure = Instantiate(figurePrefabs[type], gate.position, gate.rotation, transform);
-            figure.HangMood(welcomed.Sum());
-            figure.Wear(welcomed[type]++);
+            CustomerFigure figure = Instantiate(figurePrefabs[(int)customer.Type], gate.position, gate.rotation, transform);
+            figure.Wear(customer.Look);
+            // Whoever is out on the track comes back to where the kart is parked and walks from there.
+            if (business.IsCatchingUp && customer.State != CustomerState.Driving)
+            {
+                figure.Appear();
+            }
+
             figures.Add(customer, figure);
         }
 
@@ -68,6 +72,30 @@ namespace TrackTycoon.Gameplay.Business
             {
                 SendHome(pair.Key, pair.Value);
             }
+        }
+
+        // After everybody has walked and looked around in this frame.
+        void LateUpdate()
+        {
+            Camera eyes = Camera.main;
+            if (eyes == null)
+            {
+                return;
+            }
+
+            List<CustomerFigure> moody = figures.Values.Where(figure => figure.ShowsMood).ToList();
+            float[] lifts = LabelStack.Lifts(moody.Select(figure => LabelOf(figure, eyes.transform)).ToList(), MoodGap, MostMoodLift);
+            for (int i = 0; i < moody.Count; i++)
+            {
+                moody[i].LiftMood(lifts[i]);
+            }
+        }
+
+        static Label LabelOf(CustomerFigure figure, Transform eyes)
+        {
+            Vector3 place = eyes.InverseTransformPoint(figure.MoodCentre);
+            Vector2 extents = figure.MoodExtents;
+            return new Label { Right = place.x, Up = place.y, Ahead = place.z, HalfWidth = extents.x, HalfHeight = extents.y };
         }
 
         static void GetIn(CustomerFigure figure, ParkedKart kart)

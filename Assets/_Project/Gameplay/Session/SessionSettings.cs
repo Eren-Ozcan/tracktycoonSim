@@ -11,12 +11,23 @@ namespace TrackTycoon.Gameplay.Session
         [SerializeField] string lotScene;
         [SerializeField, Range(1, 4)] int maxPlayers = 4;
         [SerializeField] ushort port = 7777;
+        [Tooltip("Metres a request may come from further away than the player can reach, because the host sees everybody a moment late.")]
+        [SerializeField] float reachTolerance = 1.5f;
+
+        [Header("Prefabs")]
         [Tooltip("Holds the network manager and its transports.")]
         [SerializeField] NetworkManager networkPrefab;
+        [Tooltip("Carries requests to the host and the state of the lot back.")]
+        [SerializeField] LotLink linkPrefab;
+        [Tooltip("Carries the place of one kart or of the truck.")]
+        [SerializeField] Mover moverPrefab;
 
         public string LotScene => lotScene;
         public int MaxPlayers => maxPlayers;
         public ushort Port => port;
+        public float ReachTolerance => reachTolerance;
         public NetworkManager NetworkPrefab => networkPrefab;
+        public LotLink LinkPrefab => linkPrefab;
+        public Mover MoverPrefab => moverPrefab;
     }
 }

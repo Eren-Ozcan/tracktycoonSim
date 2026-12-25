@@ -6,6 +6,7 @@ using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Day;
+using TrackTycoon.Gameplay.Session;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,6 +16,7 @@ namespace TrackTycoon.Player
     public sealed class BuildHud : MonoBehaviour
     {
         [SerializeField] Text hint;
+        [SerializeField] LotSession session;
 
         Builder builder;
         KartRider rider;
@@ -24,15 +26,33 @@ namespace TrackTycoon.Player
             LotPlayer player = LotPlayer.Local;
             builder = player != null ? player.Builder : null;
             rider = player != null ? player.Rider : null;
-            string text = player != null ? Describe() : string.Empty;
+            string text = player != null ? Describe() : DescribeEnd(session.End);
             if (hint.text != text)
             {
                 hint.text = text;
             }
         }
 
+        static string DescribeEnd(SessionEnd end)
+        {
+            switch (end)
+            {
+                case SessionEnd.None: return string.Empty;
+                case SessionEnd.NotOpened: return "Oda açılamadı";
+                case SessionEnd.NotFound: return "Odaya ulaşılamadı";
+                case SessionEnd.Full: return "Oda dolu";
+                case SessionEnd.OtherVersion: return "Odadaki oyun sürümü farklı";
+                default: return "Oda kapandı";
+            }
+        }
+
         string Describe()
         {
+            if (builder.Link != null && builder.Link.RecentRefusal != BuildRefusal.None)
+            {
+                return Explain(builder.Link.RecentRefusal);
+            }
+
             if (rider.IsRiding)
             {
                 return $"{Mathf.Abs(rider.Kart.Speed) * 3.6f:0} km/sa\nW / S: gaz, fren   |   A / D: direksiyon   |   E: in";
@@ -69,7 +89,7 @@ namespace TrackTycoon.Player
             return $"{NameOf(builder.LookedAtPiece.Type)}\n{(refusal == BuildRefusal.None ? take : Explain(refusal))}";
         }
 
-        static string DescribeSwitch(DayManager day)
+        string DescribeSwitch(DayManager day)
         {
             switch (day.Phase)
             {
@@ -82,6 +102,7 @@ namespace TrackTycoon.Player
             {
                 case BuildRefusal.None: return $"Şalter\nSol tık: {day.Day}. günü aç";
                 case BuildRefusal.TrackNotClosed: return "Şalter\nPist hazır değil: " + string.Join(", ", Missing(day.Site.Validate()));
+                case BuildRefusal.HandsFull when builder.Carried == null: return "Şalter\nBiri hâlâ parça taşıyor";
                 default: return "Şalter\n" + Explain(refusal);
             }
         }
@@ -155,6 +176,8 @@ namespace TrackTycoon.Player
                 case BuildRefusal.TruckFull: return "Kamyon dolu";
                 case BuildRefusal.NotEnoughMoney: return "Para yetmiyor";
                 case BuildRefusal.EnoughKarts: return "Daha fazla kart sığmaz";
+                case BuildRefusal.TooFar: return "Çok uzak";
+                case BuildRefusal.Outdated: return "Az önce değişti";
                 default: return "Olmaz";
             }
         }

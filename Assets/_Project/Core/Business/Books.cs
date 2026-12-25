@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace TrackTycoon.Core.Business
 {
@@ -22,6 +23,35 @@ namespace TrackTycoon.Core.Business
         public int Income { get; internal set; }
         public int Expenses => spent[(int)Expense.Fuel] + spent[(int)Expense.Pieces] + spent[(int)Expense.Karts];
         public int Net => Income - Expenses;
+
+        /// <summary>Everything in a fixed order, to be sent or stored; <see cref="FromNumbers"/> reads it back.</summary>
+        public int[] ToNumbers()
+        {
+            var numbers = new List<int> { TicketsSold, Income };
+            foreach (int[] part in Parts)
+            {
+                numbers.AddRange(part);
+            }
+
+            return numbers.ToArray();
+        }
+
+        public static DaySummary FromNumbers(IReadOnlyList<int> numbers)
+        {
+            var summary = new DaySummary { TicketsSold = numbers[0], Income = numbers[1] };
+            int next = 2;
+            foreach (int[] part in summary.Parts)
+            {
+                for (int i = 0; i < part.Length; i++)
+                {
+                    part[i] = numbers[next++];
+                }
+            }
+
+            return summary;
+        }
+
+        int[][] Parts => new[] { spent, happy, visitors, complaints };
 
         public int Spent(Expense expense) => spent[(int)expense];
         public int Visitors(CustomerType type) => visitors[(int)type];
@@ -91,6 +121,13 @@ namespace TrackTycoon.Core.Business
             Money -= amount;
             Today.AddSpent(expense, amount);
             return true;
+        }
+
+        /// <summary>Takes over what the host's books say. Only for a copy that follows the host.</summary>
+        public void Mirror(int money, int held)
+        {
+            Money = money;
+            Held = held;
         }
 
         /// <summary>Hands over the finished day and starts an empty one.</summary>

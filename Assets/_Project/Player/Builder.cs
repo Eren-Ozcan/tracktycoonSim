@@ -3,6 +3,7 @@ using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay;
 using TrackTycoon.Gameplay.Building;
+using TrackTycoon.Gameplay.Session;
 using TrackTycoon.Gameplay.Track;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,7 +12,8 @@ namespace TrackTycoon.Player
 {
     /// <summary>
     /// The player's hands: takes the piece the player looks at, shows where a carried piece would go and
-    /// fits it on a click. It only sends requests; <see cref="BuildSite"/> decides and moves the pieces.
+    /// fits it on a click. It only sends requests through <see cref="LotLink"/>; <see cref="BuildSite"/> decides
+    /// and moves the pieces, for a player who joined a moment later.
     /// Reads the "Build" action map.
     /// </summary>
     public sealed class Builder : MonoBehaviour
@@ -21,12 +23,12 @@ namespace TrackTycoon.Player
 
         [SerializeField] InputActionAsset inputActions;
         [SerializeField] Transform eyes;
-        [SerializeField] Transform hands;
         [SerializeField] Material allowedPreview;
         [SerializeField] Material refusedPreview;
 
         BuildSite site;
-        LotPlayer owner;
+        LotSession lot;
+        PlayerBody owner;
         InputActionMap map;
         InputAction use;
         InputAction rotate;
@@ -35,6 +37,7 @@ namespace TrackTycoon.Player
         TrackPiece previewed;
         GameObject preview;
         MeshRenderer[] previewParts;
+        int turnsWhenTaken;
 
         /// <summary>The number the rules know this player by.</summary>
         public int PlayerNumber => owner.Number;
@@ -59,10 +62,13 @@ namespace TrackTycoon.Player
         /// <summary>Whether the carried piece may be laid down in front of the player.</summary>
         public BuildRefusal PutDownRefusal { get; private set; }
 
-        internal void Enter(BuildSite lotSite, LotPlayer player)
+        public LotLink Link => lot.Link;
+
+        internal void Enter(LotSession session, PlayerBody self)
         {
-            site = lotSite;
-            owner = player;
+            lot = session;
+            site = session.Site;
+            owner = self;
         }
 
         void OnEnable()
@@ -88,12 +94,12 @@ namespace TrackTycoon.Player
         void LateUpdate()
         {
             Look();
-            bool used = HandsAreFree && use.WasPressedThisFrame();
+            bool used = CanAsk && use.WasPressedThisFrame();
             if (LookedAtUsable != null)
             {
                 if (used)
                 {
-                    LookedAtUsable.Use(PlayerNumber);
+                    Link.Use(LookedAtUsable);
                 }
             }
             else if (Carried != null)
@@ -110,7 +116,7 @@ namespace TrackTycoon.Player
 
         void Look()
         {
-            Carried = site.CarriedBy(PlayerNumber);
+            LookAtHands();
             LookedAtPiece = null;
             LookedAtUsable = null;
             if (!Physics.Raycast(eyes.position, eyes.forward, out RaycastHit hit, site.Settings.TakeReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -125,18 +131,28 @@ namespace TrackTycoon.Player
             }
         }
 
+        /// <summary>A piece gets into the hands when the host says so, which may be some frames after the click.</summary>
+        void LookAtHands()
+        {
+            bool wereEmpty = Carried == null;
+            Carried = site.CarriedBy(PlayerNumber);
+            if (wereEmpty && Carried != null)
+            {
+                TargetTurns = turnsWhenTaken;
+            }
+        }
+
         void Take(TrackPiece piece)
         {
-            bool wasFitted = site.IsFitted(piece);
-            int turns = piece.Placement.Turns;
-            if (site.RequestTake(PlayerNumber, piece, hands) != BuildRefusal.None)
+            // A piece taken out of the road keeps its direction; a loose one starts out facing away.
+            turnsWhenTaken = site.IsFitted(piece) ? piece.Placement.Turns : QuarterTurns.Normalize(ViewTurns);
+            Link.Take(piece);
+            LookAtHands();
+            if (Carried == null)
             {
                 return;
             }
 
-            // A piece taken out of the road keeps its direction; a loose one starts out facing away.
-            TargetTurns = wasFitted ? turns : QuarterTurns.Normalize(ViewTurns);
-            Carried = piece;
             LookedAtPiece = null;
             Aim();
             HoldInHands();
@@ -160,19 +176,21 @@ namespace TrackTycoon.Player
             HoldInHands();
             PutDownRefusal = site.CanPutDown(PlayerNumber, PutDownPosition(), transform.eulerAngles.y);
             // A piece that turned in this very frame has not been seen in its new direction yet.
-            if (!HandsAreFree || TargetTurns != before)
+            if (!CanAsk || TargetTurns != before)
             {
                 return;
             }
 
-            bool done = use.WasPressedThisFrame()
-                ? site.RequestFit(PlayerNumber, TargetCell, TargetTurns) == BuildRefusal.None
-                : putDown.WasPressedThisFrame()
-                    && site.RequestPutDown(PlayerNumber, PutDownPosition(), transform.eulerAngles.y) == BuildRefusal.None;
-            if (done)
+            if (use.WasPressedThisFrame())
             {
-                Carried = null;
+                Link.Fit(TargetCell, TargetTurns);
             }
+            else if (putDown.WasPressedThisFrame())
+            {
+                Link.PutDown(PutDownPosition(), transform.eulerAngles.y);
+            }
+
+            LookAtHands();
         }
 
         /// <summary>The spot on the ground the player looks at, no further away than the reach.</summary>
@@ -197,6 +215,9 @@ namespace TrackTycoon.Player
         }
 
         bool HandsAreFree => !NeedsLockedCursor || Cursor.lockState == CursorLockMode.Locked;
+
+        /// <summary>The host answers one request before the next one is sent.</summary>
+        bool CanAsk => HandsAreFree && Link != null && !Link.IsWaiting;
 
         int ViewTurns => Mathf.RoundToInt(Mathf.DeltaAngle(site.transform.eulerAngles.y, eyes.eulerAngles.y) / 90f);
 
