@@ -1,0 +1,137 @@
+{
+    "Version": 1,
+    "Day": 3,
+    "HasOpened": true,
+    "Money": 1234,
+    "Today": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+    ],
+    "LastDay": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+    ],
+    "Karts": 3,
+    "KartsOrdered": 1,
+    "Ordered": [
+        "Straight",
+        "WideCorner"
+    ],
+    "BarriersOrdered": 2,
+    "OnTruck": [
+        "StartLine"
+    ],
+    "BarriersOnTruck": 1,
+    "Pieces": [
+        {
+            "Type": "StartLine",
+            "IsFitted": true,
+            "CellX": 0,
+            "CellZ": 2,
+            "Turns": 0,
+            "Place": {
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0,
+                "Yaw": 0.0
+            }
+        },
+        {
+            "Type": "CornerRight",
+            "IsFitted": true,
+            "CellX": 0,
+            "CellZ": 3,
+            "Turns": 0,
+            "Place": {
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0,
+                "Yaw": 0.0
+            }
+        },
+        {
+            "Type": "CornerLeft",
+            "IsFitted": false,
+            "CellX": 0,
+            "CellZ": 0,
+            "Turns": 0,
+            "Place": {
+                "X": 12.345678,
+                "Y": 0.1,
+                "Z": -7.654321,
+                "Yaw": 33.3333
+            }
+        }
+    ],
+    "Barriers": [
+        -1,
+        1
+    ],
+    "KartStates": [
+        {
+            "Fuel": 0.123456789,
+            "Damage": 0.5,
+            "IsStranded": false,
+            "Place": {
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0,
+                "Yaw": 0.0
+            }
+        },
+        {
+            "Fuel": 0.0,
+            "Damage": 1.0,
+            "IsStranded": true,
+            "Place": {
+                "X": 1.0,
+                "Y": 0.1,
+                "Z": 2.0,
+                "Yaw": 90.0
+            }
+        },
+        {
+            "Fuel": 1.0,
+            "Damage": 0.0,
+            "IsStranded": false,
+            "Place": {
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0,
+                "Yaw": 0.0
+            }
+        }
+    ],
+    "EveningKart": {
+        "X": 4.0,
+        "Y": 0.0,
+        "Z": 5.0,
+        "Yaw": 270.0
+    }
+}

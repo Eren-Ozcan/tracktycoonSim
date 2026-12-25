@@ -36,6 +36,9 @@ namespace TrackTycoon.Core.Business
             return numbers.ToArray();
         }
 
+        /// <summary>How many numbers <see cref="ToNumbers"/> writes.</summary>
+        public static int NumberCount => new DaySummary().ToNumbers().Length;
+
         public static DaySummary FromNumbers(IReadOnlyList<int> numbers)
         {
             var summary = new DaySummary { TicketsSold = numbers[0], Income = numbers[1] };
@@ -128,6 +131,14 @@ namespace TrackTycoon.Core.Business
         {
             Money = money;
             Held = held;
+        }
+
+        /// <summary>Goes on where a saved lot stopped, in the evening.</summary>
+        public void Restore(int money, DaySummary today)
+        {
+            Money = money;
+            Held = 0;
+            Today = today;
         }
 
         /// <summary>Hands over the finished day and starts an empty one.</summary>
