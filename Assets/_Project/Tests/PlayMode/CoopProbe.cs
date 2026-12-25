@@ -9,11 +9,13 @@ using NUnit.Framework;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Core.Workshop;
 using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Day;
 using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Session;
 using TrackTycoon.Gameplay.Track;
+using TrackTycoon.Gameplay.Workshop;
 using TrackTycoon.Player;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -214,6 +216,7 @@ namespace TrackTycoon.Tests
             yield return Agree("session");
             yield return Until(() => day.Phase == DayPhase.Evening, "The guest never closed the day, or the session never ended.");
             yield return Agree("evening");
+            yield return HostInTheWorkshop();
 
             yield return Until(() => site.CarriedBy(1) != null, "The guest never took the last piece.");
             int number = site.NumberOf(site.CarriedBy(1));
@@ -277,6 +280,7 @@ namespace TrackTycoon.Tests
             yield return UseSwitch();
             yield return Until(() => day.Phase == DayPhase.Evening, "The guest's evening never came.");
             yield return Agree("evening");
+            yield return GuestInTheWorkshop();
 
             yield return TakeFromPile(TrackPieceType.LongStraight);
             yield return Hear("seen-carrying");
@@ -287,6 +291,100 @@ namespace TrackTycoon.Tests
             yield return Until(() => !session.IsRunning, "The guest was never told that the room closed.");
             Assert.That(session.End, Is.EqualTo(SessionEnd.Closed));
             Say("told");
+        }
+
+        IEnumerator UseHook(ToolKind kind) => Use(HookOf(kind), HookOf(kind).transform.position);
+
+        IEnumerator UseKart(int number)
+        {
+            ParkedKart kart = session.Usables.OfType<ParkedKart>().Single(parked => parked.Number == number);
+            yield return Use(kart, kart.transform.position + Vector3.up * 0.3f);
+        }
+
+        /// <summary>Both click on the rope at about the same time. Whoever gets it hangs it back.</summary>
+        IEnumerator ReachForTheRope()
+        {
+            ToolHook hook = HookOf(ToolKind.TowRope);
+            yield return LookAt(hook.transform.position, 1.5f);
+            Assert.That(builder.LookedAtUsable, Is.EqualTo(hook));
+            Say("at-the-rope");
+            yield return Hear("at-the-rope");
+            yield return Click(mouse.leftButton);
+            yield return Until(() => !session.Link.IsWaiting, "The host never answered.");
+            yield return Pause(1f);
+            bool isMine = builder.HeldTool == ToolKind.TowRope;
+            Say("rope", isMine ? "mine" : "not mine");
+            yield return Hear("rope");
+            Debug.Log($"PROBE {self} reached for the rope: {isMine}, {session.Link.LastAnswer}");
+            Assert.That(Heard("rope") == "mine", Is.EqualTo(!isMine), "Exactly one of the two gets it.");
+            if (isMine)
+            {
+                yield return Click(mouse.leftButton);
+                yield return Until(() => builder.HeldTool == null, "The rope cannot be hung back.");
+            }
+
+            yield return Agree("rope-back");
+        }
+
+        IEnumerator HostInTheWorkshop()
+        {
+            // Kart 1 needs fuel, kart 2 repair, and kart 3 stands on the track.
+            SetKarts(new KartRecord { Fuel = 0f }, new KartRecord { Fuel = 1f, Damage = 1f });
+            yield return Strand(2, 1f);
+            yield return Agree("work-to-do");
+            yield return UseHook(ToolKind.Toolbox);
+            yield return Agree("tools-in-hand");
+            yield return UseKart(1);
+            bool together = false;
+            yield return Until(() =>
+            {
+                together |= day.Workshop[ToolKind.FuelCan].Kart == 0 && day.Workshop[ToolKind.Toolbox].Kart == 1;
+                return day.Workshop[0].Fuel >= 1f && day.Workshop[1].Damage <= 0f;
+            }, "The karts were never ready.");
+            Assert.That(together, Is.True, "They did not work at the same time.");
+            yield return Agree("worked");
+            yield return UseHook(ToolKind.Toolbox);
+            yield return Agree("tools-back");
+            yield return ReachForTheRope();
+            yield return Until(() => day.Workshop.TowedBy(1) == 2, "The guest never tied the kart to the rope.");
+            Vector3 start = day.Fleet.Find(2).transform.position;
+            float furthest = 0f;
+            yield return Until(() =>
+            {
+                Kart kart = day.Fleet.Find(2);
+                furthest = kart != null ? Mathf.Max(furthest, Vector3.Distance(kart.transform.position, start)) : furthest;
+                return day.Workshop[2].Place == KartPlace.Parked;
+            }, "The guest never brought the kart home.");
+            Assert.That(furthest, Is.GreaterThan(10f), "The host has to see the kart follow the guest.");
+            yield return Agree("towed");
+        }
+
+        IEnumerator GuestInTheWorkshop()
+        {
+            yield return Agree("work-to-do");
+            yield return UseHook(ToolKind.FuelCan);
+            Assert.That(builder.HeldTool, Is.EqualTo(ToolKind.FuelCan), $"{session.Link.LastAnswer}");
+            yield return Agree("tools-in-hand");
+            yield return UseKart(0);
+            yield return Until(() => day.Workshop[0].Fuel >= 1f, "The guest never filled the tank.");
+            yield return Agree("worked");
+            yield return UseHook(ToolKind.FuelCan);
+            yield return Agree("tools-back");
+            yield return ReachForTheRope();
+
+            yield return UseHook(ToolKind.TowRope);
+            Assert.That(builder.HeldTool, Is.EqualTo(ToolKind.TowRope), $"{session.Link.LastAnswer}");
+            Kart kart = day.Fleet.Find(2);
+            yield return LookAt(kart.transform.position + Vector3.up * 0.3f, 1.5f);
+            Assert.That(builder.LookedAtBrokenKart, Is.EqualTo(2));
+            yield return Click(mouse.leftButton);
+            yield return Until(() => day.Workshop.TowedBy(1) == 2, $"The rope does not hold: {session.Link.LastAnswer}");
+            ParkingPlace place = session.Usables.OfType<ParkingPlace>().Single(candidate => candidate.Number == 2);
+            yield return Walk(place.transform.position + Vector3.back * 4f);
+            yield return Use(place, place.transform.position);
+            yield return Until(() => day.Workshop[2].Place == KartPlace.Parked, $"The kart was not parked: {session.Link.LastAnswer}");
+            yield return UseHook(ToolKind.TowRope);
+            yield return Agree("towed");
         }
 
         IEnumerator Join()

@@ -5,6 +5,7 @@ using NUnit.Framework;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Business;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Core.Workshop;
 using TrackTycoon.Gameplay;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Business;
@@ -12,6 +13,7 @@ using TrackTycoon.Gameplay.Day;
 using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Session;
 using TrackTycoon.Gameplay.Track;
+using TrackTycoon.Gameplay.Workshop;
 using TrackTycoon.Player;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -79,6 +81,8 @@ namespace TrackTycoon.Tests
             site = builder.Site;
             day = site.GetComponent<DayManager>();
             business = day.Business;
+            // The same crashes in every run.
+            day.Workshop.Reseed(1);
             // A batch run has no window to lock the cursor to.
             builder.NeedsLockedCursor = false;
             eyes = builder.GetComponentInChildren<Camera>().transform;
@@ -228,6 +232,42 @@ namespace TrackTycoon.Tests
 
             Time.captureDeltaTime = 0f;
             Assert.That(fleet.IsOpen, Is.True, "The session never started.");
+        }
+
+        /// <summary>Puts the first karts of the lot into this state, as if they had been driven. Only for the host.</summary>
+        protected void SetKarts(params KartRecord[] states)
+        {
+            KartRecord[] karts = day.Workshop.Karts.ToArray();
+            states.CopyTo(karts, 0);
+            day.Workshop.Mirror(karts, day.Workshop.DescribeTools().ToArray());
+        }
+
+        /// <summary>A kart that broke down on an earlier lap and stands at the edge of the road. Only for the host.</summary>
+        protected IEnumerator Strand(int kart, float distance)
+        {
+            KartRecord[] karts = day.Workshop.Karts.ToArray();
+            karts[kart].Place = KartPlace.Stranded;
+            karts[kart].Damage = 1f;
+            day.Workshop.Mirror(karts, day.Workshop.DescribeTools().ToArray());
+            Assert.That(day.Fleet.PrepareTrack(), Is.True);
+            day.Fleet.LeaveAtEdge(kart, day.Fleet.RestingPlace(distance));
+            yield return null;
+        }
+
+        protected ToolHook HookOf(ToolKind kind) => session.Usables.OfType<ToolHook>().Single(hook => hook.Kind == kind);
+
+        /// <summary>In steps, because a kart on the rope has to follow.</summary>
+        protected IEnumerator Walk(Vector3 end)
+        {
+            Vector3 start = builder.transform.position;
+            int steps = Mathf.CeilToInt(Vector3.Distance(start, end) / 0.5f);
+            for (int i = 1; i <= steps; i++)
+            {
+                builder.transform.position = Vector3.Lerp(start, new Vector3(end.x, start.y, end.z), i / (float)steps);
+                yield return null;
+            }
+
+            yield return Settle();
         }
 
         protected int VisibleMarkers() => site.GetComponentsInChildren<Transform>().Count(child => child.name.StartsWith("OpenEndMarker"));

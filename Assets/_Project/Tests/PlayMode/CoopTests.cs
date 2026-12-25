@@ -9,10 +9,14 @@ using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Session;
 using TrackTycoon.Core.Track;
+using TrackTycoon.Core.Workshop;
 using TrackTycoon.Gameplay.Building;
+using TrackTycoon.Gameplay.Business;
+using TrackTycoon.Gameplay.Day;
 using TrackTycoon.Gameplay.Karts;
 using TrackTycoon.Gameplay.Session;
 using TrackTycoon.Gameplay.Track;
+using TrackTycoon.Gameplay.Workshop;
 using TrackTycoon.Player;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -134,6 +138,7 @@ namespace TrackTycoon.Tests
             yield return Until(() => guest.Link != null && guest.Link.GetComponent<LotMirror>().HasCaughtUp && guest.PlayerCount == 2, "The guest never saw the lot.");
             // Heard from inside OnNetworkSpawn, so these are the first numbers the guest ever read.
             Assert.That(numbers, Is.EquivalentTo(new[] { 0, 1 }), "The numbers have to be right from the first moment.");
+            Assert.That(GuestNetwork.GetComponent<UnityTransport>().GetLocalEndpoint().IsLoopback, Is.True, "A guest on this computer is heard on this computer only.");
         }
 
         IEnumerator BothLotsAgree(string when)
@@ -398,6 +403,198 @@ namespace TrackTycoon.Tests
             yield return Until(() => !kart.IsFollowing, "Nobody moves the kart any more.");
             Assert.That(Vector3.Distance(kart.transform.position, place), Is.LessThan(1f), "It stays where it was left.");
         }
+
+        T GuestThing<T>(Func<T, bool> which) where T : Gameplay.Usable => guest.Usables.OfType<T>().Single(which);
+
+        IEnumerator GuestUses(Gameplay.Usable thing)
+        {
+            yield return Stand(GuestNetwork, thing.transform.position + Vector3.back * 1.2f);
+            yield return Ask(link => link.Use(thing));
+        }
+
+        IEnumerator GuestTakes(ToolKind kind)
+        {
+            yield return GuestUses(GuestThing<ToolHook>(hook => hook.Kind == kind));
+            Assert.That(guest.Link.LastAnswer, Is.EqualTo(BuildRefusal.None));
+            Assert.That(day.Workshop.HeldBy(1), Is.EqualTo(kind));
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator GuestWhoComesLate_SeesTheBrokenKart_AndTheBarrier()
+        {
+            yield return BuildSmallestLap();
+            site.AddBarrier();
+            site.AddBarrier();
+            Assert.That(site.RequestTakeFromStack(0), Is.EqualTo(BuildRefusal.None));
+            Assert.That(site.RequestFitBarrier(0, new GridCell(0, 3)), Is.EqualTo(BuildRefusal.None));
+            yield return Strand(2, 1f);
+            SetKarts(new KartRecord { Fuel = 0.3f, Damage = 0.7f });
+            yield return UseSwitch();
+            yield return JoinWithALot();
+            yield return BothLotsAgree("with a broken kart on the track and a barrier fitted");
+            Kart real = day.Fleet.Find(2);
+            yield return Until(() => guest.Day.Fleet.Find(2) != null, "The guest sees no broken kart.");
+            yield return WaitAMoment();
+            Kart copy = guest.Day.Fleet.Find(2);
+            Assert.That(Vector3.Distance(copy.transform.position, real.transform.position), Is.LessThan(0.1f));
+            Assert.That(guest.Site.HasBarrier(guest.Site.CornerAt(new GridCell(0, 3)).Placement), Is.True);
+            Barrier theirs = guest.Site.BarrierWithNumber(0);
+            Barrier ours = site.BarrierWithNumber(0);
+            Assert.That(guest.Site.Barriers.Count, Is.EqualTo(2));
+            Assert.That(Vector3.Distance(theirs.transform.position, ours.transform.position), Is.LessThan(0.01f));
+            Assert.That(guest.Day.Workshop[0].Damage, Is.EqualTo(0.7f).Within(0.01f));
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator GuestSeesAKartBreakDown_AndTowsItHome()
+        {
+            yield return BuildSmallestLap();
+            SetKarts(new KartRecord { Fuel = 40f / day.Workshop.Tuning.TankMetres });
+            yield return UseSwitch();
+            yield return ServeOneCustomer(kart: 0);
+            yield return JoinWithALot();
+            Time.captureDeltaTime = 0.05f;
+            float deadline = Time.time + 120f;
+            while (day.Workshop[0].Place != KartPlace.Stranded && Time.time < deadline)
+            {
+                yield return null;
+            }
+
+            Time.captureDeltaTime = 0f;
+            Assert.That(day.Workshop[0].Place, Is.EqualTo(KartPlace.Stranded), "The kart never ran dry.");
+            yield return Until(() => guest.Day.Workshop[0].Place == KartPlace.Stranded, "The guest does not know that it broke down.");
+            Kart real = day.Fleet.Find(0);
+            Kart copy = guest.Day.Fleet.Find(0);
+            float since = Time.realtimeSinceStartup;
+            yield return Until(() => Vector3.Distance(copy.transform.position, real.transform.position) < 0.01f, "The guest's kart never comes to rest where the host's stands.");
+            Debug.Log($"COOP the broken kart stood in the same place after {Time.realtimeSinceStartup - since:0.00} s");
+
+            yield return GuestTakes(ToolKind.TowRope);
+            yield return Stand(GuestNetwork, real.transform.position + Vector3.back * 1.5f);
+            yield return Ask(link => link.Tow(0));
+            Assert.That(guest.Link.LastAnswer, Is.EqualTo(BuildRefusal.None));
+            yield return Until(() => !copy.IsSolid, "The guest would bump into the kart on the rope.");
+            yield return GuestUses(GuestThing<ParkingPlace>(place => place.Number == 0));
+            Assert.That(guest.Link.LastAnswer, Is.EqualTo(BuildRefusal.None));
+            yield return Until(() => guest.Day.Fleet.Find(0) == null, "The guest still sees the kart outside.");
+            yield return BothLotsAgree("after the guest brought the kart home");
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator GuestFillsAKart_WhileTheHostRepairsIt()
+        {
+            yield return JoinWithALot();
+            SetKarts(new KartRecord { Fuel = 0f, Damage = 1f });
+            yield return GuestTakes(ToolKind.FuelCan);
+            Assert.That(HookOf(ToolKind.FuelCan).Tool.IsChildOf(BodyAtHostOf(1).Hands), Is.True, "The host sees the can in the guest's hands.");
+            yield return Use(HookOf(ToolKind.Toolbox), HookOf(ToolKind.Toolbox).transform.position);
+            yield return BothLotsAgree("with a tool in everybody's hands");
+            ParkedKart kart = session.Usables.OfType<ParkedKart>().Single(parked => parked.Number == 0);
+            yield return GuestUses(GuestThing<ParkedKart>(parked => parked.Number == 0));
+            Assert.That(guest.Link.LastAnswer, Is.EqualTo(BuildRefusal.None));
+            yield return Use(kart, kart.transform.position + Vector3.up * 0.3f);
+            Assert.That((day.Workshop[ToolKind.FuelCan].Kart, day.Workshop[ToolKind.Toolbox].Kart), Is.EqualTo((0, 0)), "Both work at the same time.");
+            yield return Until(() => guest.Day.Workshop[0].Fuel >= 1f && guest.Day.Workshop[0].Damage <= 0f, "The guest never sees the kart ready.");
+            yield return BothLotsAgree("after the work");
+        }
+
+        [UnityTest]
+        public IEnumerator TwoGuestsReachForTheSameTool_OneGetsIt()
+        {
+            yield return ComeIn(2);
+            yield return ComeIn(3);
+            ToolHook hook = HookOf(ToolKind.TowRope);
+            int number = session.Usables.ToList().IndexOf(hook);
+            foreach (NetworkManager manager in bareGuests)
+            {
+                yield return Stand(manager, hook.transform.position + Vector3.back);
+            }
+
+            int look = hook.Look;
+            LotLink[] links = bareGuests.Select(LinkOf).ToArray();
+            foreach (LotLink link in links)
+            {
+                link.UseRpc(number, look);
+            }
+
+            yield return WaitAMoment();
+            Assert.That(links.Count(link => link.LastAnswer == BuildRefusal.None), Is.EqualTo(1));
+            int winner = Array.FindIndex(links, link => link.LastAnswer == BuildRefusal.None);
+            int[] players = bareGuests.Select(manager => BodyAtHost(manager).Number).ToArray();
+            Assert.That(day.Workshop[ToolKind.TowRope].Holder, Is.EqualTo(players[winner]));
+            Assert.That(day.Workshop.HeldBy(players[1 - winner]), Is.Null, "The other hand is empty.");
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator GuestWhoLeavesWithATool_LeavesTheToolBehind()
+        {
+            yield return JoinWithALot();
+            yield return GuestTakes(ToolKind.Toolbox);
+            Transform tool = HookOf(ToolKind.Toolbox).Tool;
+            yield return Until(() => tool.IsChildOf(BodyAtHostOf(1).Hands), "The host does not see the tool in the guest's hands.");
+            guest.Close();
+            yield return Until(() => session.PlayerCount == 1, "The host did not notice that the guest left.");
+            yield return null;
+            Assert.That(tool != null, Is.True, "The tool vanished with the hands.");
+            Assert.That(tool.IsChildOf(HookOf(ToolKind.Toolbox).transform), Is.True);
+            Assert.That(day.Workshop[ToolKind.Toolbox], Is.EqualTo(ToolRecord.OnItsHook));
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator GuestWhoLeavesWhileTowing_LeavesTheKart_OutOfTheWay()
+        {
+            yield return BuildSmallestLap();
+            yield return Strand(2, 1f);
+            yield return UseSwitch();
+            yield return JoinWithALot();
+            yield return GuestTakes(ToolKind.TowRope);
+            Kart kart = day.Fleet.Find(2);
+            yield return Stand(GuestNetwork, kart.transform.position + Vector3.back * 1.5f);
+            yield return Ask(link => link.Tow(2));
+            Assert.That(guest.Link.LastAnswer, Is.EqualTo(BuildRefusal.None));
+            Vector3 middle = site.transform.TransformPoint(new Vector3(0f, 0f, day.Fleet.Line.PointAt(4f).Z));
+            yield return Stand(GuestNetwork, middle);
+            yield return BothLotsAgree("while the guest tows");
+            guest.Close();
+            yield return Until(() => session.PlayerCount == 1, "The host did not notice that the guest left.");
+            yield return null;
+            Assert.That(kart != null, Is.True);
+            Assert.That(day.Workshop[2].Place, Is.EqualTo(KartPlace.Stranded));
+            Assert.That(day.Workshop[ToolKind.TowRope], Is.EqualTo(ToolRecord.OnItsHook));
+            Assert.That(kart.IsSolid, Is.True);
+            Vector3 local = site.transform.InverseTransformPoint(kart.transform.position);
+            float lateral = day.Fleet.Line.Locate(new TrackPoint(local.x, local.z), 0f, day.Fleet.Line.Length * 0.5f).Lateral;
+            Assert.That(lateral, Is.GreaterThan(kart.Settings.Driver.EdgeOffset - 0.1f), "By day it may not stay in the middle of the road.");
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator GuestWithoutTheMoney_BuysNothing()
+        {
+            yield return JoinWithALot();
+            business.PayForTrack(business.Money - 10);
+            yield return BothLotsAgree("with an almost empty till");
+            foreach (Gameplay.Usable thing in new Gameplay.Usable[]
+            {
+                GuestThing<KartOffer>(offer => true),
+                GuestThing<OrderButton>(order => order.Type == TrackPieceType.Straight),
+                GuestThing<BarrierOrder>(order => true),
+            })
+            {
+                yield return GuestUses(thing);
+                Assert.That(guest.Link.LastAnswer, Is.EqualTo(BuildRefusal.NotEnoughMoney), thing.name);
+            }
+
+            Assert.That((business.Money, business.KartsOrdered, day.OrderedCount), Is.EqualTo((10, 0, 0)));
+            yield return BothLotsAgree("after three refusals");
+        }
+
+        PlayerBody BodyAtHostOf(int number) => session.Players.Single(player => player.Number == number);
 
         [UnityTest]
         public IEnumerator HostClosesTheRoom_GuestIsTold()
