@@ -27,7 +27,11 @@ namespace TrackTycoon.Tests
         protected virtual string ScenePath => "Assets/_Project/Scenes/BuildLot.unity";
         protected const float EyeHeight = 1.65f;
 
-        const int FramesToOpen = 30;
+        /// <summary>How long it may take until the player stands on the lot.</summary>
+        protected virtual float SecondsToOpen => 5f;
+
+        /// <summary>Game time per frame while a test waits for something; 0 waits in real time.</summary>
+        protected virtual float FastForward => 0.1f;
 
         static readonly (TrackPieceType Type, GridCell Cell, int Turns)[] SmallestLap =
         {
@@ -63,7 +67,8 @@ namespace TrackTycoon.Tests
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             // The player comes in when the lot has opened as a room.
-            for (int i = 0; i < FramesToOpen && LotPlayer.Local == null; i++)
+            float deadline = Time.realtimeSinceStartup + SecondsToOpen;
+            while (LotPlayer.Local == null && Time.realtimeSinceStartup < deadline)
             {
                 yield return null;
             }
@@ -96,6 +101,12 @@ namespace TrackTycoon.Tests
             input.TearDown();
         }
 
+        /// <summary>Runs after every step and every click. For a player who joined, who has to wait for the host.</summary>
+        protected virtual IEnumerator Settle()
+        {
+            yield break;
+        }
+
         protected IEnumerator LookAt(Vector3 target, float standBack)
         {
             Vector3 from = target + Vector3.back * standBack;
@@ -104,6 +115,7 @@ namespace TrackTycoon.Tests
             eyes.rotation = Quaternion.LookRotation(target - eyes.position);
             Physics.SyncTransforms();
             yield return null;
+            yield return Settle();
         }
 
         /// <summary>Queued, so that it arrives at the start of the next frame like a real wheel does.</summary>
@@ -120,6 +132,7 @@ namespace TrackTycoon.Tests
             yield return null;
             input.Release(button);
             yield return null;
+            yield return Settle();
         }
 
         protected Vector3 MiddleOf(TrackPieceType type, GridCell cell, int turns)
@@ -187,7 +200,7 @@ namespace TrackTycoon.Tests
         /// <summary>Waits for a customer, sells the ticket at the booth and hands over a kart, all by clicking.</summary>
         protected IEnumerator ServeOneCustomer(int kart)
         {
-            Time.captureDeltaTime = 0.1f;
+            Time.captureDeltaTime = FastForward;
             float deadline = Time.time + 60f;
             while (business.CanSellTicket() != BuildRefusal.None && Time.time < deadline)
             {
@@ -206,7 +219,7 @@ namespace TrackTycoon.Tests
         protected IEnumerator WaitForSession()
         {
             var fleet = site.GetComponent<KartFleet>();
-            Time.captureDeltaTime = 0.1f;
+            Time.captureDeltaTime = FastForward;
             float deadline = Time.time + 60f;
             while (!fleet.IsOpen && Time.time < deadline)
             {
