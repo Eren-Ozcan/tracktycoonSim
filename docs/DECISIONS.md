@@ -186,7 +186,31 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
   who leaves in the kart: it rolls out and is free. When the host leaves, the room is over for everybody;
   nobody takes over.
 - Numbers, draft: requests may come from 1.5 m further away than a player can reach (`SessionSettings`).
+- Proven on 2026-12-25 with two game processes on one computer (`CoopProbe`): joining, building, driving the
+  evening kart, a session, the evening, leaving with a piece in the hands and coming back. Not yet on two computers.
 - Open, and the reason this stays a draft: nothing is proven over Steam. To be proven before Step 6 is done, as
   D-003 says: the community Steam transport with 2.14 on Unity 6000.3, invite and join between two accounts
   on two computers, both behind home routers, different game versions, and Steam closing during a session.
   Play with real delay and lost messages is not measured either.
+
+### D-013 (2026-12-25) Fuel, damage, towing and barriers. Status: draft, made by Claude, waits for the user's play test
+- `LotWorkshop` is the only class that changes fuel, damage, tools and karts on a rope; the rules are in
+  `Core/Workshop`. All numbers are in `Assets/_Project/Data/WorkshopSettings.asset`.
+- A kart burns fuel by the metre. When it enters a corner it may crash: the chance is `CrashChance` x sharpness to
+  the power of `SharpnessPower` x (1 + share of top speed), where sharpness is 6 m divided by the radius. A crash
+  costs strength and a moment of speed, never a jam. The money for fuel stays as in D-010.
+- An empty tank or no strength left breaks a kart down. It limps to the right edge of the road, on a straight when
+  one is near, its rider gets out and goes home unhappy ("Kart bozuldu"), and the others pass on its left. It stays
+  there, also overnight, until a player tows it.
+- One fuel can, one toolbox and one tow rope hang on a board beside the garage. A player holds one thing: a piece, a
+  barrier or a tool. A tool goes back only to its hook, so it can never lie on the road.
+- Filling and repairing take time, not money: click the parked kart with the tool in the hands and stay beside it.
+  It stops when the player walks away. Nothing is filled or repaired overnight.
+- Towing: click the broken kart with the rope and walk; it follows. Click its own coloured place in the garage to park
+  it. Letting go is possible anywhere; by day a kart let go on the road is pushed to the right edge.
+- Barriers are ordered on the board, share the truck with the pieces, are fitted by hand to a corner and count as
+  road: locked by day. They soften a crash and do not prevent it. A corner comes out only without its barrier, and a
+  piece of road only without a broken kart on it.
+- The evening kart burns no fuel and takes no damage.
+- A guest who leaves: the tool hangs on its hook, a barrier goes back to the stack, a kart on the rope stays there.
+- Left out, as notes: money for repairs, better tools, a warning before a kart breaks down, damage that slows a kart.
