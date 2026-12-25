@@ -25,6 +25,8 @@ namespace TrackTycoon.Player.Screens
 
         Label guide;
         Label notice;
+        /// <summary>The name of the text, so that it follows a change of the language.</summary>
+        string noticeKey;
         float noticeUntil;
         bool isLeaving;
         /// <summary>Asked before the window was closed; closing it again is the answer.</summary>
@@ -112,7 +114,7 @@ namespace TrackTycoon.Player.Screens
             }
 
             Write(guide, Top == null ? DescribeNextStep() : string.Empty);
-            Write(notice, Time.unscaledTime < noticeUntil ? notice.text : string.Empty);
+            Write(notice, Time.unscaledTime < noticeUntil ? GameText.Of(noticeKey) : string.Empty);
         }
 
         static void Write(Label label, string text)
@@ -169,11 +171,8 @@ namespace TrackTycoon.Player.Screens
 
         void Notice(bool isSaved)
         {
-            if (notice != null)
-            {
-                notice.text = GameText.Of(isSaved ? "save.done" : "save.failed");
-                noticeUntil = Time.unscaledTime + (isSaved ? SecondsToRead : SecondsToRead * 3f);
-            }
+            noticeKey = isSaved ? "save.done" : "save.failed";
+            noticeUntil = Time.unscaledTime + (isSaved ? SecondsToRead : SecondsToRead * 3f);
         }
 
         /// <summary>Who is here and how others get here; empty when playing alone.</summary>
