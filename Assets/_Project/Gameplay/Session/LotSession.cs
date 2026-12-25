@@ -311,9 +311,9 @@ namespace TrackTycoon.Gameplay.Session
         internal void Leave(PlayerBody body)
         {
             bool isHere = players.Remove(body);
-            if (site == null)
+            if (site == null || !gameObject.scene.isLoaded)
             {
-                // The whole lot is being unloaded.
+                // The whole lot is being unloaded, in any order: the pieces may be gone while the site is still there.
                 return;
             }
 

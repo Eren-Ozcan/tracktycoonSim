@@ -169,6 +169,19 @@ namespace TrackTycoon.Tests
             Assert.That(builder.Carried == null, Is.True);
         }
 
+        /// <summary>A scene is taken down in another order every time, so the pieces may go before the player does.</summary>
+        [UnityTest]
+        public IEnumerator LeavingWithFullHands_IsQuiet_InWhateverOrderTheLotGoes()
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                yield return TakeFromPile(TrackPieceType.Straight);
+                // An exception on the way fails the test.
+                yield return LoadKept();
+                Assert.That(builder.Carried == null, Is.True);
+            }
+        }
+
         [UnityTest]
         public IEnumerator DamagedFile_OpensTheLotBeforeIt()
         {
