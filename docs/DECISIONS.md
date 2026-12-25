@@ -161,3 +161,32 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
   at the limit; only the last day counts; a bigger crowd brings more arrivals in the same time; the queue limit
   still holds. Scene test: a day with a happy customer makes the next day busier and the board says so.
 - Left out, as a note: happy families bringing families and happy speed fans bringing speed fans.
+
+### D-012 (2026-12-25) How co-op works on the lot. Status: draft, made by Claude, waits for the user's play test
+- Every lot is a room (`LotSession`). A player alone is the host of a room nobody can join, on
+  `SinglePlayerTransport`, so there is no second set of code for playing alone. Up to 4 players.
+- Netcode for GameObjects 2.14.0 with Unity Transport 2.7.4. How messages travel is chosen in one place,
+  `SessionTransport`. A room listens only on the address it is told to, and only when a player opens one.
+- The network does not manage scenes. Host and guest both load the lot scene; a guest is let in only with the
+  same game version and the same lot scene. No networked object may stand in the lot scene, because the
+  network would remove it from a guest's lot. `SessionAssetsTests` checks that.
+- One authority: `BuildSite`, `DayManager`, `LotBusiness`, `KartFleet` and `RideableKart` decide on the host and
+  know nothing of the network. Player code asks through `LotLink`. The host takes the player from the
+  connection the request came in on, never from the request, and checks distance, phase, money and hands
+  again. A guest sends one request at a time and sees the result when the host's answer arrives.
+- `LotMirror` writes down what is different on the host's lot; on a guest's lot the same classes take it over
+  through `Mirror`, without asking any rule. A guest's own clock, customers and karts never run. So whoever
+  comes in later gets the same lot from the same data.
+- What drives (truck, race karts, evening kart) is sent by a `Mover`, an object without looks. Each player's
+  own scene and prefabs show the thing, so changing a model never touches the network.
+- The evening kart is worked out on the computer of whoever sits in it, so it obeys without delay. Everything
+  else is worked out on the host. A changed game could therefore cheat with its own body and with the kart it
+  sits in, but not with money, track, day or customers.
+- A guest who leaves with a piece in their hands: it lies where they stood, or on the nearest free spot. A guest
+  who leaves in the kart: it rolls out and is free. When the host leaves, the room is over for everybody;
+  nobody takes over.
+- Numbers, draft: requests may come from 1.5 m further away than a player can reach (`SessionSettings`).
+- Open, and the reason this stays a draft: nothing is proven over Steam. To be proven before Step 6 is done, as
+  D-003 says: the community Steam transport with 2.14 on Unity 6000.3, invite and join between two accounts
+  on two computers, both behind home routers, different game versions, and Steam closing during a session.
+  Play with real delay and lost messages is not measured either.
