@@ -274,7 +274,7 @@ namespace TrackTycoon.Player
             Carried.transform.localPosition = -(rotation * site.KitMiddle(Carried.Type));
         }
 
-        bool HandsAreFree => !NeedsLockedCursor || Cursor.lockState == CursorLockMode.Locked;
+        bool HandsAreFree => !PlayerControl.IsOnScreen && (!NeedsLockedCursor || Cursor.lockState == CursorLockMode.Locked);
 
         /// <summary>The host answers one request before the next one is sent.</summary>
         bool CanAsk => HandsAreFree && Link != null && !Link.IsWaiting;

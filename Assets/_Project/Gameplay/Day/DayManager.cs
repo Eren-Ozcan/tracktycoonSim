@@ -33,9 +33,14 @@ namespace TrackTycoon.Gameplay.Day
 
         public event Action PhaseChanged;
 
+        /// <summary>A day is about to open; nothing on the lot has changed yet.</summary>
+        internal event Action Opening;
+
         public int Day => cycle.Day;
         public DayPhase Phase => cycle.Phase;
         public float SecondsLeft => cycle.SecondsLeft;
+        /// <summary>True once a day has ever been opened on this lot.</summary>
+        public bool HasOpened { get; private set; }
         public int OrderedCount => cycle.OrderedCount;
         public IReadOnlyList<TrackPieceType> Ordered => cycle.Ordered;
         public int BarriersOrdered => cycle.BarriersOrdered;
@@ -105,6 +110,8 @@ namespace TrackTycoon.Gameplay.Day
                 return refusal;
             }
 
+            HasOpened = true;
+            Opening?.Invoke();
             site.Lock();
             playerKart.ReturnToParking();
             fleet.PrepareTrack();
@@ -125,6 +132,29 @@ namespace TrackTycoon.Gameplay.Day
             business.CloseGate();
             PhaseChanged?.Invoke();
             return BuildRefusal.None;
+        }
+
+        /// <summary>For the order screen, which sells the same things as the board and the sign on the lot.</summary>
+        public BuildRefusal CanOrder(Goods goods)
+        {
+            switch (goods)
+            {
+                case Goods.Piece: return CanOrder();
+                case Goods.Barrier: return CanOrderBarrier();
+                default: return business.CanBuyKart();
+            }
+        }
+
+        /// <param name="type">Only looked at for a piece.</param>
+        public BuildRefusal RequestOrder(Goods goods, TrackPieceType type)
+        {
+            switch (goods)
+            {
+                case Goods.Piece when Enum.IsDefined(typeof(TrackPieceType), type): return RequestOrder(type);
+                case Goods.Barrier: return RequestBarrier();
+                case Goods.Kart: return business.RequestBuyKart();
+                default: return BuildRefusal.Outdated;
+            }
         }
 
         public BuildRefusal CanOrder() => CanOrder(business.Tuning.PiecePrice);
@@ -163,14 +193,23 @@ namespace TrackTycoon.Gameplay.Day
         /// Takes over the host's clock. Only for a copy that follows the host, which has this component switched
         /// off so that its clock never runs. Comes after everything else, so listeners find the whole new state.
         /// </summary>
-        internal void Mirror(int day, DayPhase phase, float secondsLeft, IEnumerable<TrackPieceType> orders, int barriers, bool isFirst)
+        internal void Mirror(int day, DayPhase phase, float secondsLeft, IEnumerable<TrackPieceType> orders, int barriers, bool hasOpened, bool isFirst)
         {
+            HasOpened = hasOpened;
             bool isNews = isFirst || phase != cycle.Phase;
             cycle.Mirror(day, phase, secondsLeft, orders, barriers);
             if (isNews)
             {
                 PhaseChanged?.Invoke();
             }
+        }
+
+        /// <summary>Goes on with the evening of a saved lot. Comes after everything else, so listeners find the whole state.</summary>
+        internal void Restore(int day, bool hasOpened, IEnumerable<TrackPieceType> orders, int barriers)
+        {
+            HasOpened = hasOpened;
+            cycle.Mirror(day, DayPhase.Evening, 0f, orders, barriers);
+            PhaseChanged?.Invoke();
         }
 
         void Apply(DayChange change)

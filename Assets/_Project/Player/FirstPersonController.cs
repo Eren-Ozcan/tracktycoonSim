@@ -1,3 +1,5 @@
+using TrackTycoon.Core.Settings;
+using TrackTycoon.Player.Settings;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -47,20 +49,20 @@ namespace TrackTycoon.Player
             moveAction = playerMap.FindAction(MoveActionName, throwIfNotFound: true);
             lookAction = playerMap.FindAction(LookActionName, throwIfNotFound: true);
             playerMap.Enable();
-            SetCursorLocked(true);
+            PlayerControl.LockCursor(true);
         }
 
         void OnDisable()
         {
             playerMap?.Disable();
-            SetCursorLocked(false);
+            PlayerControl.LockCursor(false);
         }
 
         void OnApplicationFocus(bool hasFocus)
         {
             if (hasFocus && isActiveAndEnabled)
             {
-                SetCursorLocked(true);
+                PlayerControl.LockCursor(true);
             }
         }
 
@@ -78,7 +80,9 @@ namespace TrackTycoon.Player
                 return;
             }
 
-            Vector2 look = lookAction.ReadValue<Vector2>() * lookSensitivity;
+            GameSettings settings = SettingsKeeper.Current;
+            Vector2 look = lookAction.ReadValue<Vector2>() * (lookSensitivity * settings.LookSpeed);
+            look.y = settings.InvertLook ? -look.y : look.y;
             transform.Rotate(0f, look.x, 0f, Space.Self);
             pitch = Mathf.Clamp(pitch - look.y, -maxPitch, maxPitch);
             cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
@@ -86,7 +90,7 @@ namespace TrackTycoon.Player
 
         void Move()
         {
-            Vector2 input = Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f);
+            Vector2 input = PlayerControl.IsOnScreen ? Vector2.zero : Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f);
             Vector3 horizontal = (transform.right * input.x + transform.forward * input.y) * walkSpeed;
 
             if (controller.isGrounded && verticalVelocity < 0f)
@@ -97,12 +101,6 @@ namespace TrackTycoon.Player
 
             verticalVelocity += gravity * Time.deltaTime;
             controller.Move((horizontal + Vector3.up * verticalVelocity) * Time.deltaTime);
-        }
-
-        static void SetCursorLocked(bool locked)
-        {
-            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !locked;
         }
     }
 }

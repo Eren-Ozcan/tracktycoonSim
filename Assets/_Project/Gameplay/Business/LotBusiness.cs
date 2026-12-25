@@ -40,6 +40,8 @@ namespace TrackTycoon.Gameplay.Business
         public int Karts { get; private set; }
         /// <summary>Bought today; they come in the evening.</summary>
         public int KartsOrdered { get; private set; }
+        /// <summary>What was spent and earned since the last day was over.</summary>
+        internal DaySummary Today => books.Today;
         /// <summary>The numbers of the last finished day; null before the first one is over.</summary>
         public DaySummary LastDay { get; private set; }
         /// <summary>To look at; only this class changes customers.</summary>
@@ -176,6 +178,15 @@ namespace TrackTycoon.Gameplay.Business
             IsCatchingUp = isFirst;
             service.Mirror(customers);
             IsCatchingUp = false;
+        }
+
+        /// <summary>Goes on with the evening of a saved lot.</summary>
+        internal void Restore(int money, DaySummary today, DaySummary lastDay, int karts, int kartsOrdered)
+        {
+            books.Restore(money, today);
+            LastDay = lastDay;
+            Karts = karts;
+            KartsOrdered = kartsOrdered;
         }
 
         internal void FinishDay()

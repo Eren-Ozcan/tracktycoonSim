@@ -9,6 +9,8 @@ namespace TrackTycoon.Gameplay.Session
     {
         [Tooltip("Name of the scene that is played. It has to be in the build list.")]
         [SerializeField] string lotScene;
+        [Tooltip("Name of the scene with the main menu. It has to be the first one in the build list.")]
+        [SerializeField] string menuScene;
         [SerializeField, Range(1, 4)] int maxPlayers = 4;
         [SerializeField] ushort port = 7777;
         [Tooltip("Metres a request may come from further away than the player can reach, because the host sees everybody a moment late.")]
@@ -21,13 +23,17 @@ namespace TrackTycoon.Gameplay.Session
         [SerializeField] LotLink linkPrefab;
         [Tooltip("Carries the place of one kart or of the truck.")]
         [SerializeField] Mover moverPrefab;
+        [Tooltip("Pause, settings and the order screen; put over every lot.")]
+        [SerializeField] GameObject screensPrefab;
 
         public string LotScene => lotScene;
+        public string MenuScene => menuScene;
         public int MaxPlayers => maxPlayers;
         public ushort Port => port;
         public float ReachTolerance => reachTolerance;
         public NetworkManager NetworkPrefab => networkPrefab;
         public LotLink LinkPrefab => linkPrefab;
         public Mover MoverPrefab => moverPrefab;
+        public GameObject ScreensPrefab => screensPrefab;
     }
 }

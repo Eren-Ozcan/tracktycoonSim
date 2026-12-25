@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using TrackTycoon.Core.Building;
+using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Track;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Karts;
@@ -84,6 +85,12 @@ namespace TrackTycoon.Gameplay.Session
         /// <summary>Unties the kart on the rope and leaves it where it is.</summary>
         public void LetGo() => Ask(LetGo, () => LetGoRpc());
 
+        /// <summary>Buys something from the order screen, from anywhere on the lot. It comes with the truck like everything else.</summary>
+        public void Order(Goods goods, TrackPieceType type = default)
+        {
+            Ask(who => lot.Day.RequestOrder(goods, type), () => OrderRpc(goods, type));
+        }
+
         public void ExitKart()
         {
             if (IsServer)
@@ -126,6 +133,9 @@ namespace TrackTycoon.Gameplay.Session
 
         [Rpc(SendTo.Server)]
         internal void TowRpc(int kart, RpcParams from = default) => Reply(from, who => Tow(who, kart));
+
+        [Rpc(SendTo.Server)]
+        internal void OrderRpc(Goods goods, TrackPieceType type, RpcParams from = default) => Reply(from, who => lot.Day.RequestOrder(goods, type));
 
         [Rpc(SendTo.Server)]
         internal void LetGoRpc(RpcParams from = default) => Reply(from, LetGo);

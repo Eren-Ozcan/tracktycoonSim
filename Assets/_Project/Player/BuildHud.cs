@@ -1,20 +1,19 @@
-using System.Collections.Generic;
-using System.Linq;
 using TrackTycoon.Core.Building;
 using TrackTycoon.Core.Day;
-using TrackTycoon.Core.Track;
 using TrackTycoon.Core.Workshop;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Day;
 using TrackTycoon.Gameplay.Session;
+using TrackTycoon.Gameplay.Texts;
 using TrackTycoon.Gameplay.Workshop;
+using TrackTycoon.Player.Settings;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace TrackTycoon.Player
 {
-    /// <summary>Tells the player what the hands can do right now. Texts move to localization in Step 8.</summary>
+    /// <summary>Tells the player what the hands can do right now.</summary>
     public sealed class BuildHud : MonoBehaviour
     {
         [SerializeField] Text hint;
@@ -28,36 +27,40 @@ namespace TrackTycoon.Player
             LotPlayer player = LotPlayer.Local;
             builder = player != null ? player.Builder : null;
             rider = player != null ? player.Rider : null;
-            string text = player != null ? Describe() : DescribeEnd(session.End);
+            string text = player != null ? Describe() : session.End != SessionEnd.None ? GameText.Of(session.End) : string.Empty;
             if (hint.text != text)
             {
                 hint.text = text;
             }
         }
 
-        static string DescribeEnd(SessionEnd end)
+        const string Gap = "   |   ";
+
+        /// <summary>What a click does, or why it does nothing.</summary>
+        static string Click(BuildRefusal refusal, string key, params object[] values)
         {
-            switch (end)
-            {
-                case SessionEnd.None: return string.Empty;
-                case SessionEnd.NotOpened: return "Oda açılamadı";
-                case SessionEnd.NotFound: return "Odaya ulaşılamadı";
-                case SessionEnd.Full: return "Oda dolu";
-                case SessionEnd.OtherVersion: return "Odadaki oyun sürümü farklı";
-                default: return "Oda kapandı";
-            }
+            return refusal == BuildRefusal.None ? On(Keys.Use, key, values) : GameText.Of(refusal);
         }
+
+        /// <summary>The key, and what it does.</summary>
+        static string On(KeyUse use, string key, params object[] values) => $"{Keys.NameOf(use)}: {GameText.Of(key, values)}";
+
+        static string Two(string title, params string[] parts) => $"{title}\n{string.Join(Gap, parts)}";
 
         string Describe()
         {
             if (builder.Link != null && builder.Link.RecentRefusal != BuildRefusal.None)
             {
-                return Explain(builder.Link.RecentRefusal);
+                return GameText.Of(builder.Link.RecentRefusal);
             }
 
             if (rider.IsRiding)
             {
-                return $"{Mathf.Abs(rider.Kart.Speed) * 3.6f:0} km/sa\nW / S: gaz, fren   |   A / D: direksiyon   |   E: in";
+                return Two(
+                    GameText.Of("hud.speed", Mathf.RoundToInt(Mathf.Abs(rider.Kart.Speed) * 3.6f)),
+                    $"{Keys.NameOf(Keys.Gas)} / {Keys.NameOf(Keys.Brake)}: {GameText.Of("hud.pedals")}",
+                    $"{Keys.NameOf(Keys.SteerLeft)} / {Keys.NameOf(Keys.SteerRight)}: {GameText.Of("hud.steer")}",
+                    On(Keys.GetOut, "hud.get-out"));
             }
 
             switch (builder.LookedAtUsable)
@@ -76,19 +79,16 @@ namespace TrackTycoon.Player
 
             if (builder.Carried != null)
             {
-                string fit = builder.TargetRefusal == BuildRefusal.None
-                    ? "Sol tık: tak"
-                    : Explain(builder.TargetRefusal);
-                string putDown = builder.PutDownRefusal == BuildRefusal.None
-                    ? "Sağ tık: yere bırak"
-                    : Explain(builder.PutDownRefusal);
-                return $"{NameOf(builder.Carried.Type)}\n{fit}   |   R / tekerlek: döndür   |   {putDown}";
+                return Two(
+                    GameText.Of(builder.Carried.Type),
+                    Click(builder.TargetRefusal, "hud.fit"),
+                    GameText.Of("hud.rotate", Keys.NameOf(Keys.Rotate)),
+                    builder.PutDownRefusal == BuildRefusal.None ? On(Keys.PutDown, "hud.put-down") : GameText.Of(builder.PutDownRefusal));
             }
 
             if (builder.CarriesBarrier)
             {
-                return "Bariyer\n" + (builder.TargetRefusal == BuildRefusal.None ? "Sol tık: viraja tak" : Explain(builder.TargetRefusal))
-                    + "   |   Bırakmak için yığınına götür";
+                return Two(GameText.Of("thing.barrier"), Click(builder.TargetRefusal, "hud.fit-barrier"), GameText.Of("hud.back-to-stack"));
             }
 
             if (builder.HeldTool.HasValue || builder.LookedAtBrokenKart != ToolRecord.NoKart)
@@ -98,8 +98,7 @@ namespace TrackTycoon.Player
 
             if (builder.LookedAtBarrier != null)
             {
-                BuildRefusal off = builder.Site.CanTakeOff(builder.PlayerNumber, builder.LookedAtBarrier);
-                return "Bariyer\n" + (off == BuildRefusal.None ? "Sol tık: sök" : Explain(off));
+                return Two(GameText.Of("thing.barrier"), Click(builder.Site.CanTakeOff(builder.PlayerNumber, builder.LookedAtBarrier), "hud.take-off"));
             }
 
             if (builder.LookedAtPiece == null)
@@ -107,65 +106,59 @@ namespace TrackTycoon.Player
                 return string.Empty;
             }
 
-            BuildRefusal refusal = builder.Site.CanTake(builder.PlayerNumber, builder.LookedAtPiece);
-            string take = builder.Site.IsFitted(builder.LookedAtPiece) ? "Sol tık: sök" : "Sol tık: al";
-            return $"{NameOf(builder.LookedAtPiece.Type)}\n{(refusal == BuildRefusal.None ? take : Explain(refusal))}";
+            return Two(
+                GameText.Of(builder.LookedAtPiece.Type),
+                Click(builder.Site.CanTake(builder.PlayerNumber, builder.LookedAtPiece), builder.Site.IsFitted(builder.LookedAtPiece) ? "hud.take-out" : "hud.take"));
         }
 
         string DescribeSwitch(DayManager day)
         {
+            string title = GameText.Of("thing.switch");
             switch (day.Phase)
             {
-                case DayPhase.Open: return "Şalter\nSol tık: kapıyı kapat, son seans bitsin";
-                case DayPhase.Closing: return "Şalter\nSon seans bitiyor";
+                case DayPhase.Open: return Two(title, On(Keys.Use, "hud.close-day"));
+                case DayPhase.Closing: return Two(title, GameText.Of("hud.closing"));
             }
 
             BuildRefusal refusal = day.CanOpen();
             switch (refusal)
             {
-                case BuildRefusal.None: return $"Şalter\nSol tık: {day.Day}. günü aç";
-                case BuildRefusal.TrackNotClosed: return "Şalter\nPist hazır değil: " + string.Join(", ", Missing(day.Site.Validate()));
-                case BuildRefusal.HandsFull when builder.Carried == null && !builder.CarriesBarrier: return "Şalter\nBiri hâlâ parça taşıyor";
-                default: return "Şalter\n" + Explain(refusal);
+                case BuildRefusal.TrackNotClosed: return Two(title, GameText.Of("hud.road-not-ready", RoadText.Missing(day.Site.Validate())));
+                case BuildRefusal.HandsFull when builder.Carried == null && !builder.CarriesBarrier: return Two(title, GameText.Of("hud.someone-carries"));
+                default: return Two(title, Click(refusal, "hud.open-day", day.Day));
             }
         }
 
         static string DescribeOrder(OrderButton order)
         {
-            BuildRefusal refusal = order.Day.CanOrder();
-            string action = refusal == BuildRefusal.None ? "Sol tık: sipariş et, sonraki akşam gelir" : Explain(refusal);
-            return $"{NameOf(order.Type)}: {order.Day.Business.Tuning.PiecePrice}\n{action}   |   Kamyonda {order.Day.OrderedCount}/{order.Day.TruckCapacity}";
+            DayManager day = order.Day;
+            return Two(
+                $"{GameText.Of(order.Type)}: {day.Business.Tuning.PiecePrice}",
+                Click(day.CanOrder(), "hud.order"),
+                GameText.Of("hud.truck-load", day.OrderedCount, day.TruckCapacity));
         }
 
-        string DescribeKart(RideableKart kart)
-        {
-            BuildRefusal refusal = kart.CanEnter(builder.PlayerNumber);
-            return "Kart\n" + (refusal == BuildRefusal.None ? "Sol tık: bin" : Explain(refusal));
-        }
+        string DescribeKart(RideableKart kart) => Two(GameText.Of("thing.kart"), Click(kart.CanEnter(builder.PlayerNumber), "hud.get-in"));
 
-        static string DescribeBooth(LotBusiness business)
-        {
-            return $"Bilet gişesi\n{(business.CanSellTicket() == BuildRefusal.None ? $"Sol tık: bilet kes, {business.Tuning.TicketPrice}" : "Sırada kimse yok")}";
-        }
+        static string DescribeBooth(LotBusiness business) => Two(GameText.Of("thing.booth"), Click(business.CanSellTicket(), "hud.sell-ticket", business.Tuning.TicketPrice));
 
         string DescribeParkedKart(ParkedKart kart)
         {
-            string title = NameOf(kart.Number, builder.Workshop[kart.Number]) + "\n";
+            string title = NameOf(kart.Number, builder.Workshop[kart.Number]);
             if (kart.IsForWorkOf(builder.PlayerNumber))
             {
                 bool isFuel = builder.HeldTool == ToolKind.FuelCan;
-                return title + (builder.Workshop.CanWork(builder.PlayerNumber, kart.Number) == BuildRefusal.AlreadyWorking
-                    ? isFuel ? "Dolduruluyor, yanında kal" : "Tamir ediliyor, yanında kal"
-                    : isFuel ? "Sol tık: yakıt doldur" : "Sol tık: tamir et");
+                return Two(title, builder.Workshop.CanWork(builder.PlayerNumber, kart.Number) == BuildRefusal.AlreadyWorking
+                    ? GameText.Of(isFuel ? "hud.filling" : "hud.repairing")
+                    : On(Keys.Use, isFuel ? "hud.fill" : "hud.repair"));
             }
 
             BuildRefusal refusal = kart.Business.CanHandOut(kart.Number);
             switch (refusal)
             {
-                case BuildRefusal.None: return title + "Sol tık: sıradaki müşteriye ver";
-                case BuildRefusal.KartInUse: return title + "Müşteri bindi, seans başlıyor";
-                case BuildRefusal.NobodyWaits: return title + "Bileti olan müşteri yok";
-                default: return title + Explain(refusal);
+                case BuildRefusal.KartInUse: return Two(title, GameText.Of("hud.kart-taken"));
+                case BuildRefusal.NobodyWaits: return Two(title, GameText.Of("hud.no-ticket"));
+                default: return Two(title, Click(refusal, "hud.hand-out"));
             }
         }
 
@@ -176,149 +169,66 @@ namespace TrackTycoon.Player
             int towed = workshop.TowedBy(builder.PlayerNumber);
             if (towed != ToolRecord.NoKart)
             {
-                return $"Kart {towed + 1} halatta\nGarajdaki kendi yerine götür   |   Sağ tık: burada bırak";
+                return Two(GameText.Of("hud.on-rope", towed + 1), GameText.Of("hud.tow-home"), On(Keys.PutDown, "hud.let-go"));
             }
 
             int broken = builder.LookedAtBrokenKart;
             if (broken != ToolRecord.NoKart)
             {
-                return NameOf(broken, workshop[broken]) + "\n"
-                    + (builder.HeldTool == ToolKind.TowRope ? "Sol tık: halata bağla" : "Garaja çekmek için halat gerekir");
+                return Two(NameOf(broken, workshop[broken]), builder.HeldTool == ToolKind.TowRope ? On(Keys.Use, "hud.tie") : GameText.Of("hud.needs-rope"));
             }
 
-            switch (builder.HeldTool.Value)
-            {
-                case ToolKind.FuelCan: return "Yakıt bidonu\nGarajdaki bir karta sol tıkla   |   Bırakmak için panoya as";
-                case ToolKind.Toolbox: return "Takım çantası\nGarajdaki bir karta sol tıkla   |   Bırakmak için panoya as";
-                default: return "Halat\nPistte kalan karta sol tıkla   |   Bırakmak için panoya as";
-            }
+            ToolKind tool = builder.HeldTool.Value;
+            return Two(GameText.Of(tool), On(Keys.Use, tool == ToolKind.TowRope ? "hud.use-rope" : "hud.use-tool"), GameText.Of("hud.back-to-hook"));
         }
 
         string DescribeHook(ToolHook hook)
         {
+            string title = GameText.Of(hook.Kind);
             if (builder.HeldTool == hook.Kind)
             {
                 bool isTowing = hook.Workshop.TowedBy(builder.PlayerNumber) != ToolRecord.NoKart;
-                return NameOf(hook.Kind) + "\n" + (isTowing ? Explain(BuildRefusal.KartOnRope) : "Sol tık: yerine as");
+                return Two(title, Click(isTowing ? BuildRefusal.KartOnRope : BuildRefusal.None, "hud.hang-back"));
             }
 
-            BuildRefusal refusal = hook.Workshop.CanTake(builder.PlayerNumber, hook.Kind);
-            return NameOf(hook.Kind) + "\n" + (refusal == BuildRefusal.None ? "Sol tık: al" : Explain(refusal));
+            return Two(title, Click(hook.Workshop.CanTake(builder.PlayerNumber, hook.Kind), "hud.take"));
         }
 
         string DescribePlace(ParkingPlace place)
         {
+            string title = GameText.Of("thing.parking", place.Number + 1);
             BuildRefusal refusal = place.Workshop.CanPark(builder.PlayerNumber, place.Number);
-            switch (refusal)
-            {
-                case BuildRefusal.None: return $"Kart {place.Number + 1} yeri\nSol tık: buraya park et";
-                case BuildRefusal.NotItsPlace: return $"Kart {place.Number + 1} yeri\n{Explain(refusal)}";
-                default: return $"Kart {place.Number + 1} yeri";
-            }
+            return refusal == BuildRefusal.None || refusal == BuildRefusal.NotItsPlace ? Two(title, Click(refusal, "hud.park")) : title;
         }
 
         string DescribeStack(BuildSite site)
         {
-            if (site.CarriesBarrier(builder.PlayerNumber))
-            {
-                return "Bariyer yığını\nSol tık: geri bırak";
-            }
-
-            BuildRefusal refusal = site.CanTakeFromStack(builder.PlayerNumber);
-            return "Bariyer yığını\n" + (refusal == BuildRefusal.None ? "Sol tık: bariyer al" : Explain(refusal));
+            string title = GameText.Of("thing.stack");
+            return site.CarriesBarrier(builder.PlayerNumber)
+                ? Two(title, On(Keys.Use, "hud.put-back"))
+                : Two(title, Click(site.CanTakeFromStack(builder.PlayerNumber), "hud.take-barrier"));
         }
 
         static string DescribeBarrierOrder(DayManager day)
         {
-            BuildRefusal refusal = day.CanOrderBarrier();
-            string action = refusal == BuildRefusal.None ? "Sol tık: sipariş et, sonraki akşam gelir" : Explain(refusal);
-            return $"Bariyer: {day.Workshop.Tuning.BarrierPrice}   (virajda kaza hasarını azaltır)\n{action}   |   Kamyonda {day.OrderedCount}/{day.TruckCapacity}";
+            return Two(
+                $"{GameText.Of("thing.barrier")}: {day.Workshop.Tuning.BarrierPrice}   ({GameText.Of("order.barrier-note")})",
+                Click(day.CanOrderBarrier(), "hud.order"),
+                GameText.Of("hud.truck-load", day.OrderedCount, day.TruckCapacity));
         }
 
-        static string NameOf(ToolKind tool)
+        static string NameOf(int number, KartRecord kart)
         {
-            switch (tool)
-            {
-                case ToolKind.FuelCan: return "Yakıt bidonu";
-                case ToolKind.Toolbox: return "Takım çantası";
-                default: return "Halat";
-            }
+            return GameText.Of("hud.kart-state", number + 1, Mathf.RoundToInt(kart.Fuel * 100f), Mathf.RoundToInt(kart.Damage * 100f));
         }
-
-        static string NameOf(int number, KartRecord kart) => $"Kart {number + 1}   (yakıt %{kart.Fuel * 100f:0}, hasar %{kart.Damage * 100f:0})";
 
         static string DescribeOffer(LotBusiness business)
         {
-            BuildRefusal refusal = business.CanBuyKart();
-            string action = refusal == BuildRefusal.None ? "Sol tık: satın al, sonraki akşam gelir" : Explain(refusal);
-            string coming = business.KartsOrdered > 0 ? $", {business.KartsOrdered} yolda" : string.Empty;
-            return $"Yeni kart: {business.Tuning.KartPrice}\n{action}   |   {business.Karts}/{business.Tuning.MaxKarts} kart{coming}";
-        }
-
-        static IEnumerable<string> Missing(TrackReport report)
-        {
-            return report.Issues.GroupBy(issue => issue.Kind).Select(group =>
-            {
-                switch (group.Key)
-                {
-                    case TrackIssueKind.NoPieces: return "hiç parça yok";
-                    case TrackIssueKind.OpenEnd: return $"{group.Count()} açık uç";
-                    case TrackIssueKind.SeparatePiece: return $"{group.Count()} parça piste bağlı değil";
-                    case TrackIssueKind.MissingStartLine: return "başlangıç çizgisi yok";
-                    case TrackIssueKind.ExtraStartLine: return "birden fazla başlangıç çizgisi var";
-                    default: return "üst üste parça var";
-                }
-            });
-        }
-
-        static string Explain(BuildRefusal refusal)
-        {
-            switch (refusal)
-            {
-                case BuildRefusal.TrackLocked: return "Gündüz pist değişmez";
-                case BuildRefusal.OutsideLot: return "Arsanın dışı";
-                case BuildRefusal.Overlap: return "Burada başka parça var";
-                case BuildRefusal.LoosePieceInTheWay: return "Önce yerdeki paketi kaldır";
-                case BuildRefusal.PieceInUse: return "Bunu başkası taşıyor";
-                case BuildRefusal.OnTheRoad: return "Yola bırakılmaz";
-                case BuildRefusal.NoRoom: return "Bırakacak yer yok";
-                case BuildRefusal.DayIsOpen: return "Yalnız akşam";
-                case BuildRefusal.KartInUse: return "Kartta biri var";
-                case BuildRefusal.HandsFull: return "Önce elindekini bırak";
-                case BuildRefusal.TruckFull: return "Kamyon dolu";
-                case BuildRefusal.NotEnoughMoney: return "Para yetmiyor";
-                case BuildRefusal.EnoughKarts: return "Daha fazla kart sığmaz";
-                case BuildRefusal.TooFar: return "Çok uzak";
-                case BuildRefusal.Outdated: return "Az önce değişti";
-                case BuildRefusal.BarrierOnIt: return "Önce bariyerini sök";
-                case BuildRefusal.NoCornerHere: return "Bariyer yalnız viraja takılır";
-                case BuildRefusal.HasBarrier: return "Bu virajda bariyer var";
-                case BuildRefusal.StackEmpty: return "Yığında bariyer yok, panodan sipariş et";
-                case BuildRefusal.KartOnIt: return "Önce üstündeki kartı çek";
-                case BuildRefusal.KartBroken: return "Bozuk, önce tamir et";
-                case BuildRefusal.TankEmpty: return "Deposu boş, önce yakıt doldur";
-                case BuildRefusal.KartNotHere: return "Kart garajda değil";
-                case BuildRefusal.ToolInUse: return "Bunu başkası kullanıyor";
-                case BuildRefusal.WrongTool: return "Bunun için başka alet gerekir";
-                case BuildRefusal.NothingToDo: return "Yapacak iş yok";
-                case BuildRefusal.AlreadyWorking: return "Zaten yapılıyor";
-                case BuildRefusal.KartOnRope: return "Önce halattaki kartı bırak";
-                case BuildRefusal.NotItsPlace: return "Burası başka kartın yeri";
-                default: return "Olmaz";
-            }
-        }
-
-        static string NameOf(TrackPieceType type)
-        {
-            switch (type)
-            {
-                case TrackPieceType.Straight: return "Düzlük";
-                case TrackPieceType.LongStraight: return "Uzun düzlük";
-                case TrackPieceType.CornerLeft: return "Sol viraj";
-                case TrackPieceType.CornerRight: return "Sağ viraj";
-                case TrackPieceType.WideCorner: return "Geniş viraj";
-                default: return "Başlangıç çizgisi";
-            }
+            string count = GameText.Of("hud.karts", business.Karts, business.Tuning.MaxKarts);
+            return Two(
+                $"{GameText.Of("thing.new-kart")}: {business.Tuning.KartPrice}",
+                Click(business.CanBuyKart(), "hud.buy-kart"),
+                business.KartsOrdered > 0 ? $"{count}, {GameText.Of("hud.on-the-way", business.KartsOrdered)}" : count);
         }
     }
 }

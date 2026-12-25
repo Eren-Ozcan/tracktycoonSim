@@ -249,6 +249,9 @@ namespace TrackTycoon.Gameplay.Workshop
         /// <summary>Takes over the host's karts and tools. Only for a copy that follows the host.</summary>
         internal void Mirror(IReadOnlyList<KartRecord> karts, IReadOnlyList<ToolRecord> tools) => service.Mirror(karts, tools);
 
+        /// <summary>Takes over the karts of a saved lot. The tools hang on their hooks.</summary>
+        internal void Restore(IReadOnlyList<KartRecord> karts) => service.Mirror(karts, Array.Empty<ToolRecord>());
+
         // The karts of a player who joined come and go with the network, so this looks at them anew in every frame.
         void LateUpdate()
         {

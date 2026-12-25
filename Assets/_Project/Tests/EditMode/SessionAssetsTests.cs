@@ -45,6 +45,37 @@ namespace TrackTycoon.Tests
             }
         }
 
+        /// <summary>
+        /// The number is worked out in the Editor whenever a prefab is loaded, but not in a built game, which has only
+        /// what the file says. So the file is read as text here.
+        /// </summary>
+        [Test]
+        public void IdsOfNetworkedPrefabs_AreRightInTheirFiles()
+        {
+            GameObject[] prefabs = Settings.NetworkPrefab.NetworkConfig.Prefabs.NetworkPrefabsLists
+                .SelectMany(list => list.PrefabList)
+                .Select(entry => entry.Prefab)
+                .ToArray();
+            Assert.That(prefabs, Is.Not.Empty.And.None.Null);
+            var ids = new List<uint>();
+            foreach (GameObject prefab in prefabs)
+            {
+                string file = System.IO.File.ReadAllText(AssetDatabase.GetAssetPath(prefab));
+                uint written = uint.Parse(System.Text.RegularExpressions.Regex.Match(file, @"^  GlobalObjectIdHash: (\d+)", System.Text.RegularExpressions.RegexOptions.Multiline).Groups[1].Value);
+                Assert.That(written, Is.Not.Zero.And.EqualTo(IdOf(prefab.GetComponent<NetworkObject>())), $"Save {prefab.name} again.");
+                ids.Add(written);
+            }
+
+            Assert.That(ids, Is.Unique);
+        }
+
+        [Test]
+        public void Game_BeginsWithTheMenu()
+        {
+            string first = EditorBuildSettings.scenes.First(scene => scene.enabled).path;
+            Assert.That(System.IO.Path.GetFileNameWithoutExtension(first), Is.EqualTo(Settings.MenuScene));
+        }
+
         [Test]
         public void NetworkObjectsInTheLot_HaveTheirOwnIds()
         {

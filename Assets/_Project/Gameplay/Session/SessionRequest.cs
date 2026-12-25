@@ -1,3 +1,4 @@
+using TrackTycoon.Gameplay.Saving;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Session
@@ -34,6 +35,23 @@ namespace TrackTycoon.Gameplay.Session
         public bool IsShared => kind != Kind.Alone;
         /// <summary>True for a lot that only follows somebody else's.</summary>
         public bool IsJoin => kind == Kind.Join;
+
+        /// <summary>Where the lot is kept; null for one that is not kept, like a scene that is played directly.</summary>
+        internal SaveStore Store { get; private set; }
+        /// <summary>True for a new lot that takes the place of the saved one.</summary>
+        internal bool IsNew { get; private set; }
+        /// <summary>True when the player goes back to the menu afterwards.</summary>
+        public bool ComesFromMenu { get; private set; }
+
+        /// <summary>For the main menu: a lot of one's own is kept and goes on where it stopped.</summary>
+        /// <param name="isNew">Leaves the saved lot aside. It is replaced when the new one is saved.</param>
+        public SessionRequest FromMenu(bool isNew = false)
+        {
+            ComesFromMenu = true;
+            IsNew = isNew;
+            Store = IsJoin ? null : SaveStore.OfThisPlayer();
+            return this;
+        }
 
         public static SessionRequest Alone() => new SessionRequest(Kind.Alone, null, 0);
 

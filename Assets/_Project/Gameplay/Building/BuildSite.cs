@@ -56,17 +56,7 @@ namespace TrackTycoon.Gameplay.Building
 
         void Awake()
         {
-            site = new TrackSite(lot);
-            if (TryGetComponent(out LotWorkshop workshop))
-            {
-                site.HoldsOther = player => workshop.HeldBy(player).HasValue;
-            }
-
-            if (TryGetComponent(out KartFleet fleet))
-            {
-                site.HasKart = fleet.StandsOn;
-            }
-
+            site = NewSite();
             foreach (TrackPiece piece in GetComponent<TrackLayout>().GetPieces())
             {
                 site.AddFitted(piece.Placement);
@@ -79,6 +69,59 @@ namespace TrackTycoon.Gameplay.Building
             }
 
             SettleLoosePieces();
+        }
+
+        TrackSite NewSite()
+        {
+            var empty = new TrackSite(lot);
+            if (TryGetComponent(out LotWorkshop workshop))
+            {
+                empty.HoldsOther = player => workshop.HeldBy(player).HasValue;
+            }
+
+            if (TryGetComponent(out KartFleet fleet))
+            {
+                empty.HasKart = fleet.StandsOn;
+            }
+
+            return empty;
+        }
+
+        /// <summary>Clears the lot and builds up a saved one that has been checked. Only on the host, before anybody comes in.</summary>
+        internal void Restore(IReadOnlyList<PieceState> states, IEnumerable<BarrierRecord> savedBarriers)
+        {
+            foreach (TrackPiece piece in pieces)
+            {
+                // Gone at the end of the frame; until then it must not count as a piece of the road.
+                piece.gameObject.SetActive(false);
+                Destroy(piece.gameObject);
+            }
+
+            pieces.Clear();
+            loose.Clear();
+            site = NewSite();
+            foreach (PieceState state in states)
+            {
+                TrackPiece piece = Instantiate(PrefabOf(state.Type), looseRoot);
+                Show(piece, state, null);
+                pieces.Add(piece);
+                if (state.Place == PiecePlace.Fitted)
+                {
+                    site.AddFitted(piece.Placement);
+                }
+                else
+                {
+                    site.AddLoose(state.Type, CellsUnderKit(state.Type, piece.transform.position, piece.transform.rotation));
+                    loose.Add(piece);
+                }
+            }
+
+            // Whatever lies on another piece is higher than it, so the piles are laid from the ground up.
+            loose.Sort((one, other) => one.transform.position.y.CompareTo(other.transform.position.y));
+            SettleLoosePieces();
+            site.MirrorBarriers(savedBarriers);
+            ShowBarriers();
+            RoadChanged?.Invoke();
         }
 
         /// <summary>Brings a new loose piece to the lot. Only for the host's own systems, never for players.</summary>
@@ -308,16 +351,26 @@ namespace TrackTycoon.Gameplay.Building
                 return;
             }
 
+            RequestPutDown(player, SpotNear(player, feet), 0f);
+        }
+
+        /// <summary>Where the piece this player carries would lie if they left now; nothing is moved.</summary>
+        /// <returns>The place of its origin when it lies straight.</returns>
+        internal Vector3 OriginNear(int player, Vector3 feet) => SpotNear(player, feet) - KitMiddle(CarriedBy(player).Type);
+
+        Vector3 SpotNear(int player, Vector3 feet)
+        {
             feet.y = transform.position.y;
             foreach (Vector3 spot in SpotsAround(feet))
             {
-                if (RequestPutDown(player, spot, 0f) == BuildRefusal.None)
+                if (CanPutDown(player, spot, 0f) == BuildRefusal.None)
                 {
-                    return;
+                    return spot;
                 }
             }
 
             Debug.LogError($"{name}: no free spot for the piece of player {player}.", this);
+            return feet;
         }
 
         static IEnumerable<Vector3> SpotsAround(Vector3 middle)
@@ -493,6 +546,15 @@ namespace TrackTycoon.Gameplay.Building
                     rotation * new Vector3(across.X, 0f, across.Z));
             }
         }
+
+        /// <summary>
+        /// The cells below the middle line of a loose piece. Its edges may touch the border of a cell, where a saved
+        /// number can fall on either side.
+        /// </summary>
+        internal GridCell[] CellsUnderMiddle(TrackPieceType type, Vector3 origin, float yaw) => KitOutline(type, origin, Quaternion.Euler(0f, yaw, 0f))
+            .Select(point => TrackPiece.NearestCell(transform.InverseTransformPoint(point.Centre)))
+            .Distinct()
+            .ToArray();
 
         GridCell[] CellsUnderKit(TrackPieceType type, Vector3 origin, Quaternion rotation)
         {

@@ -234,14 +234,23 @@ namespace TrackTycoon.Gameplay.Karts
         /// <summary>Puts a broken kart straight onto the edge of the road.</summary>
         internal Kart LeaveAtEdge(int number, float distance)
         {
+            BrokenKart waiting = AddBroken(number);
+            StandAtEdge(waiting, distance);
+            return waiting.Kart;
+        }
+
+        /// <summary>Puts a broken kart where it stood on a saved lot. The road is looked at when the day opens.</summary>
+        internal void LeaveAt(int number, Vector3 position, Quaternion rotation) => AddBroken(number).Kart.Hold(position, rotation);
+
+        BrokenKart AddBroken(int number)
+        {
             Kart kart = Add(number);
             int index = karts.IndexOf(kart);
             karts.RemoveAt(index);
             numbers.RemoveAt(index);
             var waiting = new BrokenKart { Kart = kart, Number = number };
             broken.Add(waiting);
-            StandAtEdge(waiting, distance);
-            return kart;
+            return waiting;
         }
 
         /// <summary>Somebody has put a broken kart on the rope: the road is free again.</summary>

@@ -96,6 +96,9 @@ namespace TrackTycoon.Gameplay.Day
             }
         }
 
+        /// <summary>Stands where it was left on a saved lot.</summary>
+        internal void Restore(Vector3 position, Quaternion rotation) => kart.Teleport(position, rotation);
+
         public void ReturnToParking() => kart.Teleport(parkedPosition, parkedRotation);
 
         void FixedUpdate()

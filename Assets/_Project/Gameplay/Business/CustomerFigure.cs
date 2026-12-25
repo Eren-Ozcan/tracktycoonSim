@@ -1,4 +1,5 @@
 using TrackTycoon.Core.Business;
+using TrackTycoon.Gameplay.Texts;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Business
@@ -30,7 +31,7 @@ namespace TrackTycoon.Gameplay.Business
         MeshRenderer moodRenderer;
         float speed;
         float walked;
-        bool isHappy;
+        Complaint complaint;
         bool appears;
         Vector3 moodRest;
         float moodLift;
@@ -45,6 +46,10 @@ namespace TrackTycoon.Gameplay.Business
             moodRest = mood.transform.localPosition;
             mood.gameObject.SetActive(false);
         }
+
+        void OnEnable() => GameText.Changed += Write;
+
+        void OnDisable() => GameText.Changed -= Write;
 
         public void Wear(int number)
         {
@@ -91,7 +96,7 @@ namespace TrackTycoon.Gameplay.Business
             }
 
             walked += Vector3.Distance(before, transform.position);
-            float height = isHappy
+            float height = ShowsMood && complaint == Complaint.None
                 ? Mathf.Abs(Mathf.Sin(Time.time * JumpsPerSecond * Mathf.PI)) * JumpHeight
                 : Mathf.Abs(Mathf.Sin(walked * StepsPerMetre * Mathf.PI)) * StepHeight;
             body.localPosition = Vector3.up * height;
@@ -99,12 +104,14 @@ namespace TrackTycoon.Gameplay.Business
 
         public void Show(Verdict verdict)
         {
-            isHappy = verdict.IsHappy;
-            speed = isHappy ? walkSpeed : sadWalkSpeed;
-            mood.text = Describe(verdict.Complaint);
-            mood.color = isHappy ? happyColor : sadColor;
+            complaint = verdict.Complaint;
+            speed = verdict.IsHappy ? walkSpeed : sadWalkSpeed;
+            mood.color = verdict.IsHappy ? happyColor : sadColor;
+            Write();
             mood.gameObject.SetActive(true);
         }
+
+        void Write() => mood.text = GameText.Of(complaint);
 
         void LateUpdate()
         {
@@ -119,20 +126,6 @@ namespace TrackTycoon.Gameplay.Business
             if (Camera.main != null)
             {
                 mood.transform.rotation = Quaternion.LookRotation(mood.transform.position - Camera.main.transform.position);
-            }
-        }
-
-        // Texts move to localization in Step 8.
-        public static string Describe(Complaint complaint)
-        {
-            switch (complaint)
-            {
-                case Complaint.TooHard: return "Çok zor";
-                case Complaint.TooEasy: return "Çok kolay";
-                case Complaint.TooSlow: return "Çok yavaş";
-                case Complaint.WaitedTooLong: return "Çok bekledim";
-                case Complaint.BrokeDown: return "Kart bozuldu";
-                default: return "Harika!";
             }
         }
     }

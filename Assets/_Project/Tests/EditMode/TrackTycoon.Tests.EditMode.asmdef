@@ -6,6 +6,7 @@
         "TrackTycoon.Core",
         "TrackTycoon.Gameplay",
         "TrackTycoon.Editor",
+        "UnityEngine.UI",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

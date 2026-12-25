@@ -1,4 +1,5 @@
 using TrackTycoon.Gameplay.Session;
+using TrackTycoon.Player.Settings;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -44,6 +45,8 @@ namespace TrackTycoon.Player
             Rider.Enter(session, Body);
 
             Local = this;
+            SettingsKeeper.Changed += UseSettings;
+            UseSettings();
             eyes.enabled = true;
             ears.enabled = true;
             body.enabled = true;
@@ -58,7 +61,10 @@ namespace TrackTycoon.Player
             {
                 Rider.TakeEyesBack();
                 Local = null;
+                SettingsKeeper.Changed -= UseSettings;
             }
         }
+
+        void UseSettings() => eyes.fieldOfView = SettingsKeeper.Current.FieldOfView;
     }
 }

@@ -3,9 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using TrackTycoon.Core.Day;
 using TrackTycoon.Core.Session;
 using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Day;
+using TrackTycoon.Gameplay.Saving;
 using TrackTycoon.Gameplay.Workshop;
 using Unity.Netcode;
 using UnityEngine;
@@ -24,6 +26,10 @@ namespace TrackTycoon.Gameplay.Session
         /// <summary>The host plays another version of the game or another lot.</summary>
         OtherVersion,
         Closed,
+        /// <summary>The saved lot cannot be read, and neither can the one before it.</summary>
+        SaveDamaged,
+        /// <summary>The saved lot comes from a newer version of the game.</summary>
+        SaveNewer,
     }
 
     /// <summary>
@@ -54,11 +60,14 @@ namespace TrackTycoon.Gameplay.Session
         PlayerSlots slots;
         NetworkManager manager;
         Usable[] usables;
+        LotKeeper keeper;
         bool ranInBackground;
         bool wasIn;
 
         /// <summary>Raised on every computer in the room, as soon as the body is there and its number is known.</summary>
         public event Action<PlayerBody> PlayerEntered;
+        /// <summary>Raised after the lot has been saved, or could not be.</summary>
+        public event Action<bool> Saved;
 
         public SessionSettings Settings => settings;
         public BuildSite Site => site;
@@ -68,6 +77,10 @@ namespace TrackTycoon.Gameplay.Session
         public LotLink Link { get; private set; }
         public bool IsRunning => manager != null && manager.IsListening;
         public SessionEnd End { get; private set; }
+        /// <summary>How this lot was started; null until it is.</summary>
+        public SessionRequest Request { get; private set; }
+        /// <summary>True for a lot that goes on where it stopped when it is opened the next time.</summary>
+        public bool IsKept => keeper != null;
         public IReadOnlyList<PlayerBody> Players => players;
         public int PlayerCount => players.Count;
 
@@ -106,6 +119,10 @@ namespace TrackTycoon.Gameplay.Session
             var workshop = site.GetComponent<LotWorkshop>();
             workshop.BodyOf = PlayerWithNumber;
             workshop.Tolerance = settings.ReachTolerance;
+            if (settings.ScreensPrefab != null)
+            {
+                Instantiate(settings.ScreensPrefab, transform);
+            }
         }
 
         IEnumerator Start()
@@ -120,6 +137,22 @@ namespace TrackTycoon.Gameplay.Session
 
         void OnDestroy() => Close();
 
+        // Also when the window is closed. What happened by day is lost; the morning of that day was saved.
+        void OnApplicationQuit() => SaveBeforeLeaving();
+
+        /// <summary>
+        /// Saves an evening that is about to be left. True when nothing of it gets lost, also by day, when there is
+        /// nothing to save.
+        /// </summary>
+        public bool SaveBeforeLeaving() => !IsKept || Day.Phase != DayPhase.Evening || keeper.Save();
+
+        /// <summary>Where a player stands; the entrance for somebody whose body is not there any more.</summary>
+        internal Vector3 FeetOf(int number)
+        {
+            PlayerBody body = PlayerWithNumber(number);
+            return body != null ? body.transform.position : entrance.position;
+        }
+
         /// <summary>
         /// Ends the room, or leaves the one that was joined. The lot itself stays as it is. A player who has
         /// joined calls this before loading another scene.
@@ -131,6 +164,8 @@ namespace TrackTycoon.Gameplay.Session
                 return;
             }
 
+            keeper?.End();
+            keeper = null;
             Open.Remove(this);
             manager.OnClientConnectedCallback -= Welcome;
             manager.OnClientDisconnectCallback -= Forget;
@@ -150,6 +185,12 @@ namespace TrackTycoon.Gameplay.Session
             ranInBackground = Application.runInBackground;
             End = SessionEnd.None;
             wasIn = false;
+            Request = request;
+            if (request.Store != null && !Keep(request))
+            {
+                return;
+            }
+
             manager = Instantiate(settings.NetworkPrefab);
             Open.Add(this);
             // Alone, the game may stop while another window is in front. A room has to go on for the others.
@@ -157,13 +198,28 @@ namespace TrackTycoon.Gameplay.Session
             Application.runInBackground = request.IsShared || ranInBackground;
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(Ticket());
-            SessionTransport.Prepare(manager, request);
-            if (request.IsJoin ? !Join() : !Host())
+            if (!SessionTransport.Prepare(manager, request) || (request.IsJoin ? !Join() : !Host()))
             {
                 Debug.LogError($"The lot could not be opened or joined at {request.Address}:{request.Port}.", this);
                 End = request.IsJoin ? SessionEnd.NotFound : SessionEnd.NotOpened;
                 Close();
             }
+        }
+
+        /// <summary>Puts the saved lot in place, and keeps whatever it becomes from now on. False when it cannot be used.</summary>
+        bool Keep(SessionRequest request)
+        {
+            var found = new LotKeeper(this, request.Store);
+            if (!request.IsNew && !found.TryRestore(out SaveState state) && state != SaveState.None)
+            {
+                End = state == SaveState.Newer ? SessionEnd.SaveNewer : SessionEnd.SaveDamaged;
+                return false;
+            }
+
+            keeper = found;
+            keeper.Saved += isWritten => Saved?.Invoke(isWritten);
+            keeper.Begin();
+            return true;
         }
 
         /// <summary>What a guest shows at the door. Both sides have to have the same rules and the same things on the lot.</summary>

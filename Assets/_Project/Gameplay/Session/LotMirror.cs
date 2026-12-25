@@ -118,7 +118,7 @@ namespace TrackTycoon.Gameplay.Session
             Business.Mirror(now.Money, now.Held, now.Karts, now.KartsOrdered, ToList(lastDay), ToValues(customers), isFirst);
             lot.PlayerKart.Mirror(now.Rider);
             lot.Day.Truck.Mirror(now.TruckIsOut);
-            lot.Day.Mirror(now.Day, now.Phase, now.SecondsLeft, ToList(orders).Select(order => (TrackPieceType)order), now.BarriersOrdered, isFirst);
+            lot.Day.Mirror(now.Day, now.Phase, now.SecondsLeft, ToList(orders).Select(order => (TrackPieceType)order), now.BarriersOrdered, now.HasOpened, isFirst);
             isFirst = false;
         }
 
@@ -148,6 +148,7 @@ namespace TrackTycoon.Gameplay.Session
                 BarriersOrdered = day.BarriersOrdered,
                 Rider = lot.PlayerKart.Rider,
                 TruckIsOut = day.Truck.IsBusy,
+                HasOpened = day.HasOpened,
             };
             farewells.RemoveAll(farewell => farewell.Until < Time.time);
             Write(pieces, lot.Site.Describe());

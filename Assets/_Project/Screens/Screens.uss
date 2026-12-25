@@ -1,0 +1,262 @@
+/* Sizes are for a screen of 1920 x 1080 and shrink with it. */
+
+.shade {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(12, 16, 22, 0.82);
+    padding-top: 24px;
+    padding-bottom: 70px;
+}
+
+.panel {
+    width: 1040px;
+    max-height: 100%;
+    padding: 28px 44px 28px 44px;
+    background-color: rgb(30, 37, 48);
+    border-radius: 14px;
+}
+
+Label {
+    color: rgb(238, 242, 247);
+    white-space: normal;
+    padding: 0;
+    margin: 0;
+}
+
+.game-title {
+    font-size: 58px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    margin-bottom: 24px;
+}
+
+.title {
+    font-size: 42px;
+    -unity-font-style: bold;
+    margin-bottom: 16px;
+}
+
+.section {
+    font-size: 27px;
+    -unity-font-style: bold;
+    color: rgb(255, 196, 92);
+    margin-top: 16px;
+    margin-bottom: 4px;
+}
+
+.text {
+    font-size: 27px;
+    margin-bottom: 14px;
+}
+
+.small {
+    font-size: 23px;
+    color: rgb(190, 200, 214);
+    margin: 4px 8px 10px 8px;
+}
+
+.reason {
+    font-size: 27px;
+    color: rgb(255, 176, 120);
+    margin-bottom: 12px;
+}
+
+.hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 26px;
+    font-size: 23px;
+    color: rgb(190, 200, 214);
+    -unity-text-align: middle-center;
+}
+
+.scroll {
+    flex-shrink: 1;
+    margin-bottom: 8px;
+}
+
+.scroll .unity-scroll-view__content-viewport {
+    margin-right: 10px;
+}
+
+.scroll .unity-scroller--vertical {
+    width: 14px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.scroll .unity-scroller--vertical > .unity-repeat-button {
+    display: none;
+}
+
+.scroll .unity-scroller--vertical > .unity-slider {
+    margin: 0;
+}
+
+.scroll .unity-base-slider__tracker {
+    border-width: 0;
+    background-color: rgb(40, 48, 61);
+    border-radius: 7px;
+}
+
+.scroll .unity-base-slider__dragger {
+    border-width: 0;
+    background-color: rgb(110, 128, 155);
+    border-radius: 7px;
+}
+
+.row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 60px;
+    flex-shrink: 0;
+}
+
+.row-title {
+    font-size: 27px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    margin-right: 16px;
+}
+
+.price {
+    font-size: 27px;
+    width: 90px;
+    -unity-text-align: middle-right;
+    margin-right: 24px;
+}
+
+.note {
+    font-size: 23px;
+    width: 330px;
+    color: rgb(190, 200, 214);
+    margin-right: 12px;
+}
+
+/* The focus is shown by a border and by a brighter ground, so it does not hang on one colour alone. */
+.control {
+    border-width: 4px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 9px;
+    background-color: rgb(52, 63, 80);
+    color: rgb(238, 242, 247);
+    font-size: 28px;
+    margin: 5px 0 5px 0;
+}
+
+.control:hover {
+    background-color: rgb(66, 80, 101);
+}
+
+.control:focus {
+    border-color: rgb(255, 196, 92);
+    background-color: rgb(74, 90, 114);
+}
+
+.control:disabled {
+    opacity: 0.45;
+}
+
+.button {
+    min-height: 56px;
+    padding: 6px 20px 6px 20px;
+    white-space: normal;
+    flex-shrink: 0;
+}
+
+.button:active {
+    background-color: rgb(94, 113, 142);
+}
+
+/* Can have the focus, but does nothing now; what is written beside it says why. */
+.quiet, .quiet:hover, .quiet:focus, .quiet:active {
+    color: rgb(160, 170, 185);
+    background-color: rgb(40, 48, 61);
+}
+
+.key {
+    width: 330px;
+}
+
+.buy {
+    width: 190px;
+}
+
+.listening {
+    border-color: rgb(120, 200, 255);
+    font-size: 22px;
+    padding: 6px 4px 6px 4px;
+}
+
+.choice {
+    width: 460px;
+    min-height: 54px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.choice-value {
+    font-size: 27px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    -unity-text-align: middle-center;
+}
+
+.arrow {
+    width: 54px;
+    height: 46px;
+    margin: 0;
+    padding: 0 0 4px 0;
+    border-width: 0;
+    font-size: 34px;
+    color: rgb(238, 242, 247);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.arrow:hover {
+    background-color: rgb(94, 113, 142);
+}
+
+.field {
+    min-height: 60px;
+}
+
+.field > #unity-text-input {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: rgb(238, 242, 247);
+    font-size: 30px;
+    padding: 4px 12px 4px 12px;
+}
+
+.guide {
+    position: absolute;
+    top: 118px;
+    align-self: center;
+    max-width: 1500px;
+    font-size: 30px;
+    padding: 10px 26px 10px 26px;
+    background-color: rgba(12, 16, 22, 0.78);
+    border-radius: 9px;
+    border-left-width: 8px;
+    border-left-color: rgb(255, 196, 92);
+}
+
+.notice {
+    position: absolute;
+    right: 28px;
+    top: 28px;
+    max-width: 400px;
+    font-size: 26px;
+    padding: 8px 20px 8px 20px;
+    background-color: rgba(12, 16, 22, 0.78);
+    border-radius: 9px;
+}
+
+.hidden {
+    display: none;
+}

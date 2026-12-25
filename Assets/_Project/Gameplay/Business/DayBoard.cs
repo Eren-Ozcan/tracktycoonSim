@@ -2,11 +2,12 @@ using System;
 using System.Linq;
 using TrackTycoon.Core.Business;
 using TrackTycoon.Gameplay.Day;
+using TrackTycoon.Gameplay.Texts;
 using UnityEngine;
 
 namespace TrackTycoon.Gameplay.Business
 {
-    /// <summary>The board on the lot that shows how the last day went. Texts move to localization in Step 8.</summary>
+    /// <summary>The board on the lot that shows how the last day went.</summary>
     public sealed class DayBoard : MonoBehaviour
     {
         [SerializeField] DayManager day;
@@ -21,11 +22,13 @@ namespace TrackTycoon.Gameplay.Business
         void Start()
         {
             day.PhaseChanged += Refresh;
+            GameText.Changed += Refresh;
             Refresh();
         }
 
         void OnDestroy()
         {
+            GameText.Changed -= Refresh;
             if (day != null)
             {
                 day.PhaseChanged -= Refresh;
@@ -37,24 +40,24 @@ namespace TrackTycoon.Gameplay.Business
             DaySummary last = business.LastDay;
             if (last == null)
             {
-                title.text = "GÜN SONU";
-                labels.text = "İlk günden sonra\nburada hesap durur.";
+                title.text = GameText.Of("board.title");
+                labels.text = GameText.Of("board.empty");
                 amounts.text = string.Empty;
                 customers.text = string.Empty;
                 return;
             }
 
             // The counter moves on when a day is over, so it is always one ahead of the finished day.
-            title.text = $"{day.Day - 1}. GÜN";
+            title.text = GameText.Of("board.day", day.Day - 1);
 
-            labels.text = $"Bilet ({last.TicketsSold})\nYakıt\nPist parçası\nYeni kart\nGünün sonucu";
+            labels.text = GameText.Of("board.lines", last.TicketsSold);
             int[] lines = { last.Income, -last.Spent(Expense.Fuel), -last.Spent(Expense.Pieces), -last.Spent(Expense.Karts), last.Net };
             amounts.text = string.Join("\n", lines.Select(amount => amount.ToString("+0;-0;0")));
             string complaints = string.Join(", ", ((Complaint[])Enum.GetValues(typeof(Complaint)))
                 .Where(complaint => complaint != Complaint.None && last.Complaints(complaint) > 0)
-                .Select(complaint => $"{CustomerFigure.Describe(complaint)} {last.Complaints(complaint)}"));
-            customers.text = $"Mutlu aile {Share(last, CustomerType.Family)}, hız meraklısı {Share(last, CustomerType.SpeedFan)}\n"
-                + (complaints.Length > 0 ? $"Şikâyet: {complaints}" : "Şikâyet yok");
+                .Select(complaint => $"{GameText.Of(complaint)} {last.Complaints(complaint)}"));
+            customers.text = GameText.Of("board.happy", Share(last, CustomerType.Family), Share(last, CustomerType.SpeedFan)) + "\n"
+                + (complaints.Length > 0 ? GameText.Of("board.complaints", complaints) : GameText.Of("board.no-complaints"));
         }
 
         static string Share(DaySummary summary, CustomerType type) => $"{summary.Happy(type)}/{summary.Visitors(type)}";

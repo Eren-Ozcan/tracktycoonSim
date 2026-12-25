@@ -526,6 +526,7 @@ GameObject:
   - component: {fileID: 369819448771503570}
   - component: {fileID: 590746911397014083}
   - component: {fileID: 1600680386532083125}
+  - component: {fileID: 3333784788371120356}
   m_Layer: 0
   m_Name: Text
   m_TagString: Untagged
@@ -631,6 +632,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e77a6e0a717bd3840a1e5a4bdc2268d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.WorldText
+--- !u!114 &3333784788371120356
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5987922961894606970}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19a9b457bf92ab84aba870cd53099fcd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.Texts.LocalizedText
+  key: sign.condition
 --- !u!1 &7590510921549170706
 GameObject:
   m_ObjectHideFlags: 0
@@ -733,6 +747,7 @@ GameObject:
   - component: {fileID: 6330981280502454458}
   - component: {fileID: 1614522554411512521}
   - component: {fileID: 4550932843686382808}
+  - component: {fileID: 5262349946827619050}
   m_Layer: 0
   m_Name: Text
   m_TagString: Untagged
@@ -838,3 +853,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e77a6e0a717bd3840a1e5a4bdc2268d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.WorldText
+--- !u!114 &5262349946827619050
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8899607617983993871}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19a9b457bf92ab84aba870cd53099fcd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.Texts.LocalizedText
+  key: sign.fuel

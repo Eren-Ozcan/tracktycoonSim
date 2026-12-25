@@ -216,6 +216,22 @@ namespace TrackTycoon.Tests
         }
 
         [UnityTest]
+        public IEnumerator GuestOrders_AndTheHostPays()
+        {
+            yield return JoinWithALot();
+            yield return Ask(link => link.Order(Goods.Barrier));
+            yield return Ask(link => link.Order(Goods.Piece, TrackPieceType.WideCorner));
+            Assert.That((day.BarriersOrdered, day.Ordered.Single()), Is.EqualTo((1, TrackPieceType.WideCorner)));
+            yield return BothLotsAgree("ordered");
+            int ordered = day.OrderedCount;
+            // Numbers that no screen would ever send.
+            yield return Ask(link => link.Order((Goods)99));
+            Assert.That(guest.Link.LastAnswer, Is.EqualTo(BuildRefusal.Outdated));
+            yield return Ask(link => link.Order(Goods.Piece, (TrackPieceType)99));
+            Assert.That((guest.Link.LastAnswer, day.OrderedCount), Is.EqualTo((BuildRefusal.Outdated, ordered)));
+        }
+
+        [UnityTest]
         public IEnumerator TwoGuestsWantTheSamePiece_OneGetsIt()
         {
             yield return ComeIn(2);

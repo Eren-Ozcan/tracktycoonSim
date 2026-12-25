@@ -11,19 +11,31 @@ namespace TrackTycoon.Gameplay.Session
     /// </summary>
     static class SessionTransport
     {
-        public static void Prepare(NetworkManager manager, SessionRequest request)
+        /// <summary>Set by tests: a room that would be heard outside this computer is refused.</summary>
+        internal static bool OnlyThisComputer { get; set; }
+
+        /// <summary>False when the request must not be carried out; then nothing listens.</summary>
+        public static bool Prepare(NetworkManager manager, SessionRequest request)
         {
             if (!request.IsShared)
             {
                 manager.NetworkConfig.NetworkTransport = manager.GetComponent<SinglePlayerTransport>();
-                return;
+                return true;
+            }
+
+            if (OnlyThisComputer && !IsThisComputer(request.Address, request.Port))
+            {
+                return false;
             }
 
             var transport = manager.GetComponent<UnityTransport>();
             transport.SetConnectionData(request.Address, request.Port, request.Address);
             manager.NetworkConfig.NetworkTransport = transport;
             UnityTransport.s_DriverConstructor = StayHere;
+            return true;
         }
+
+        static bool IsThisComputer(string address, ushort port) => NetworkEndpoint.TryParse(address, port, out NetworkEndpoint end) && end.IsLoopback;
 
         static readonly INetworkStreamDriverConstructor StayHere = new LocalDriver();
 
@@ -38,7 +50,7 @@ namespace TrackTycoon.Gameplay.Session
             {
                 transport.CreateDriver(transport, out driver, out unreliableFragmentedPipeline, out unreliableSequencedFragmentedPipeline, out reliableSequencedPipeline);
                 bool isGuest = !transport.GetComponent<NetworkManager>().IsServer;
-                if (isGuest && NetworkEndpoint.TryParse(transport.ConnectionData.Address, transport.ConnectionData.Port, out NetworkEndpoint host) && host.IsLoopback)
+                if (isGuest && IsThisComputer(transport.ConnectionData.Address, transport.ConnectionData.Port))
                 {
                     driver.Bind(NetworkEndpoint.LoopbackIpv4);
                 }

@@ -25,6 +25,10 @@ namespace TrackTycoon.Gameplay.Day
         readonly Queue<TrackPieceType> load = new Queue<TrackPieceType>();
         int barriers;
 
+        /// <summary>What has not been unloaded yet.</summary>
+        internal IEnumerable<TrackPieceType> Load => load;
+        internal int Barriers => barriers;
+
         public bool IsBusy { get; private set; }
 
         void Awake()

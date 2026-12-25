@@ -82,9 +82,9 @@ namespace TrackTycoon.Player
                 return;
             }
 
-            Vector2 wanted = drive.ReadValue<Vector2>();
+            Vector2 wanted = PlayerControl.IsOnScreen ? Vector2.zero : drive.ReadValue<Vector2>();
             kart.RequestDrive(person.Number, new KartInput { Throttle = wanted.y, Steer = wanted.x });
-            if (exit.WasPressedThisFrame())
+            if (!PlayerControl.IsOnScreen && exit.WasPressedThisFrame())
             {
                 lot.Link.ExitKart();
             }
@@ -97,8 +97,7 @@ namespace TrackTycoon.Player
             walker.enabled = false;
             body.enabled = false;
             // The walker lets go of the cursor when it stops; the rider still has no use for it.
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            PlayerControl.LockCursor(true);
             neck = eyes.parent;
             eyesPosition = eyes.localPosition;
             eyes.SetParent(kart.Seat, false);
