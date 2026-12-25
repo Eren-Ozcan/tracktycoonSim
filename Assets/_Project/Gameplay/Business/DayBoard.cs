@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TrackTycoon.Core.Business;
 using TrackTycoon.Gameplay.Day;
@@ -10,6 +11,9 @@ namespace TrackTycoon.Gameplay.Business
     /// <summary>The board on the lot that shows how the last day went.</summary>
     public sealed class DayBoard : MonoBehaviour
     {
+        /// <summary>More do not fit beside each other on the board.</summary>
+        const int ComplaintsInARow = 3;
+
         [SerializeField] DayManager day;
         [SerializeField] LotBusiness business;
         [SerializeField] TextMesh title;
@@ -53,11 +57,16 @@ namespace TrackTycoon.Gameplay.Business
             labels.text = GameText.Of("board.lines", last.TicketsSold);
             int[] lines = { last.Income, -last.Spent(Expense.Fuel), -last.Spent(Expense.Pieces), -last.Spent(Expense.Karts), last.Net };
             amounts.text = string.Join("\n", lines.Select(amount => amount.ToString("+0;-0;0")));
-            string complaints = string.Join(", ", ((Complaint[])Enum.GetValues(typeof(Complaint)))
+            string complaints = InRows(((Complaint[])Enum.GetValues(typeof(Complaint)))
                 .Where(complaint => complaint != Complaint.None && last.Complaints(complaint) > 0)
-                .Select(complaint => $"{GameText.Of(complaint)} {last.Complaints(complaint)}"));
+                .Select(complaint => $"{GameText.Of(complaint)} {last.Complaints(complaint)}").ToList());
             customers.text = GameText.Of("board.happy", Share(last, CustomerType.Family), Share(last, CustomerType.SpeedFan)) + "\n"
                 + (complaints.Length > 0 ? GameText.Of("board.complaints", complaints) : GameText.Of("board.no-complaints"));
+        }
+
+        internal static string InRows(IReadOnlyList<string> complaints)
+        {
+            return string.Concat(complaints.Select((complaint, i) => i == 0 ? complaint : (i % ComplaintsInARow == 0 ? ",\n" : ", ") + complaint));
         }
 
         static string Share(DaySummary summary, CustomerType type) => $"{summary.Happy(type)}/{summary.Visitors(type)}";
