@@ -214,3 +214,38 @@ replaced is not deleted; it is marked "superseded" and its number is not reused.
 - The evening kart burns no fuel and takes no damage.
 - A guest who leaves: the tool hangs on its hook, a barrier goes back to the stack, a kart on the rope stays there.
 - Left out, as notes: money for repairs, better tools, a warning before a kart breaks down, damage that slows a kart.
+- Checked on 2026-12-25 with two games in two processes on one computer: both saw the same lot at every step, only
+  one of them got the rope, and the kart followed the guest home. Still open: two real computers, Steam, real lag.
+
+### D-014 (2026-12-25) Saving, menus and languages. Status: draft, made by Claude, waits for the user's play test
+- One saved lot per player, in Unity's folder for the game's data: `Saves/lot.json` and the one before it as
+  `Saves/lot.backup.json`. Settings are in `settings.json` beside them. A file is written beside the old one and
+  then swapped, so a power cut leaves the old one or the new one.
+- A save is always an evening. The lot is saved when evening begins, just before a day opens, and when the player
+  leaves in the evening. A day that is left starts over from its morning; the game says so before the player goes.
+- The file carries a version number. An older version is lifted in `LotSave.Upgrade`. A newer one is refused with a
+  message and stays as it is, unless the player confirms a new game. A damaged one falls back to the backup.
+- Loaded values are checked like requests from a guest (`LotSaveCheck`). One bad value makes the whole file count as
+  damaged; nothing is repaired in silence.
+- Not saved: where the player stands. Whatever is in the hands lies at the player's feet, tools hang on their hooks,
+  and a kart on the rope stands where it was.
+- Only the host saves. A guest goes back to the menu with the reason when the room closes. A lot scene that is
+  played directly is never saved.
+- `MainMenu` is the first scene: continue, new game, open a room, join, settings, quit. A room uses the saved lot, or
+  a new one when there is none. Only this menu opens a room that others can reach (`0.0.0.0`, port in
+  `SessionSettings`), and the page explains the Windows firewall first. Tests refuse every such room.
+- Escape pauses. Time stops only when the player is alone, because a room goes on for the others.
+- The order screen (Tab) buys what the board on the lot sells, from anywhere on the lot. It only buys: the truck
+  brings the goods the next evening, and hands carry them. The board stays.
+- The screens are made with UI Toolkit, in code with one style sheet, and belong to `SessionSettings`, so any lot
+  scene gets them. The lines over the lot stay as they were.
+- Settings: language, look speed, inverted look, field of view, window, resolution, V-Sync and keys. A new window or
+  resolution goes back by itself after 15 seconds without an answer. A key that is in use is swapped only after a
+  question.
+- Every text is in `Texts/Resources/Texts/tr.json` and `en.json` under a name; code knows only names. Signs in the
+  lot use the component `LocalizedText`. The first language is that of the computer, otherwise English.
+- One line at the top leads from the first piece to the switch. It is gone for good once a day has been opened.
+- The numbers by which Netcode knows a prefab (`GlobalObjectIdHash`) are worked out only in the Editor, so a built
+  game has what the prefab file says. Two files said 0. They are saved now, and a test reads the files.
+- Left out, as notes: gamepad, volume and graphics quality, Steam Cloud, several saved lots, saving by the clock,
+  remembering the last address.
