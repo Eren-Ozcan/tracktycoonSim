@@ -137,6 +137,46 @@ namespace TrackTycoon.Tests
             }
         }
 
+        TrafficDirector TrafficWith(params float[] broken)
+        {
+            LinePosition[] standing = System.Array.ConvertAll(broken, distance => new LinePosition(distance, settings.Driver.EdgeOffset));
+            return new TrafficDirector(line, settings.Specs, settings.Driver, standing);
+        }
+
+        [Test]
+        public void BrokenKart_IsPassedOnTheLeft_WithoutStopping()
+        {
+            TrafficDirector traffic = TrafficWith(10f);
+            TrafficOrder far = Orders(TrafficWith(line.Length * 0.5f), KartAt(1f, 5f, 1f))[0];
+            TrafficOrder near = Orders(traffic, KartAt(6f, 5f, 1f))[0];
+            TrafficOrder behind = Orders(traffic, KartAt(9f, 0f, 1f))[0];
+            Assert.That(far.Lane, Is.Zero);
+            Assert.That(near.Lane, Is.LessThan(0f));
+            Assert.That(near.SpeedLimit, Is.LessThan(5f), "It is not beside the broken one yet.");
+            Assert.That(behind.SpeedLimit, Is.GreaterThan(0f), "Nobody waits behind it for ever.");
+        }
+
+        [Test]
+        public void BrokenKart_ComesToRest_OnAFreeStraight()
+        {
+            float corner = line.StraightAhead(0f) + 3f;
+            float first = TrafficWith().RestingPlace(corner);
+            Assert.That(line.StraightAhead(first), Is.GreaterThan(0f));
+            float second = TrafficWith(first).RestingPlace(corner);
+            Assert.That(System.Math.Abs(line.Delta(first, second)), Is.GreaterThan(settings.Specs.Length));
+        }
+
+        [Test]
+        public void KartThatLeavesTheRace_TakesItsPassWithIt()
+        {
+            var traffic = new TrafficDirector(line, settings.Specs, settings.Driver);
+            Assert.That(Orders(traffic, KartAt(30f, 5f, 0.7f), KartAt(4f, 5f, 0.8f), KartAt(0f, 5f, 1f))[2].Lane, Is.LessThan(0f));
+            traffic.Leave(0);
+            Assert.That(Orders(traffic, KartAt(4f, 5f, 0.8f), KartAt(0f, 5f, 1f))[1].Lane, Is.LessThan(0f), "The others go on passing.");
+            traffic.Leave(0);
+            Assert.That(Orders(traffic, KartAt(0f, 5f, 1f))[0].Lane, Is.Zero);
+        }
+
         [Test]
         public void SlowerKart_DoesNotPassAFasterOne()
         {

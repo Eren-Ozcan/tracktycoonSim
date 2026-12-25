@@ -50,7 +50,7 @@ namespace TrackTycoon.Core.Business
         }
 
         /// <param name="isOpen">False while closing: nobody new comes.</param>
-        /// <param name="karts">Karts the lot owns.</param>
+        /// <param name="karts">Karts of the lot that can drive.</param>
         public void Tick(float deltaTime, bool isOpen, int karts)
         {
             nextArrival -= deltaTime;
@@ -141,6 +141,16 @@ namespace TrackTycoon.Core.Business
             foreach (Customer rider in In(CustomerState.Driving).ToArray())
             {
                 Leave(rider, Verdict.Of(tuning.TasteOf(rider.Type), track, rider.Waited, tuning.HappyFrom));
+            }
+        }
+
+        /// <summary>The kart broke down on the track, so its rider gets out there and goes home.</summary>
+        public void Strand(int kart)
+        {
+            Customer rider = In(CustomerState.Driving).FirstOrDefault(customer => customer.Kart == kart);
+            if (rider != null)
+            {
+                Leave(rider, new Verdict(0f, Complaint.BrokeDown));
             }
         }
 

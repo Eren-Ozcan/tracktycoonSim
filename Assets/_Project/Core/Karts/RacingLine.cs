@@ -107,6 +107,16 @@ namespace TrackTycoon.Core.Karts
             return Direction(segment, PieceParameter(segment, distance));
         }
 
+        /// <summary>Which corner of the lap this is, or -1 on a straight. Every corner piece counts as one.</summary>
+        public int CornerAt(float distance)
+        {
+            int index = IndexAt(Wrap(distance));
+            return segments[index].Curvature != 0f ? index : -1;
+        }
+
+        /// <summary>The piece of road at this distance.</summary>
+        public PlacedTrackPiece PieceAt(float distance) => SegmentAt(ref distance).Piece;
+
         /// <summary>1 / radius: positive turns right, negative left, 0 is straight.</summary>
         public float CurvatureAt(float distance) => SegmentAt(ref distance).Curvature;
 

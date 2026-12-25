@@ -36,6 +36,8 @@ namespace TrackTycoon.Core.Karts
         public float FollowGap;
         /// <summary>Distance from the road centre while two karts are side by side.</summary>
         public float LaneOffset;
+        /// <summary>Distance from the road centre to the middle of a broken kart, which stands on the right.</summary>
+        public float EdgeOffset;
         /// <summary>Sideways speed when changing lane.</summary>
         public float LaneChangeSpeed;
         /// <summary>A pass may begin when the free space to the kart in front is below this.</summary>

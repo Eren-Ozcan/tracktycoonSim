@@ -33,7 +33,7 @@ namespace TrackTycoon.Core.Day
         public float OpeningSeconds;
         /// <summary>A session ends when every kart has driven this many laps.</summary>
         public int SessionLaps;
-        /// <summary>Pieces the truck brings in one evening at most.</summary>
+        /// <summary>Pieces and barriers the truck brings in one evening at most.</summary>
         public int TruckCapacity;
     }
 
@@ -53,7 +53,9 @@ namespace TrackTycoon.Core.Day
         public DayPhase Phase { get; private set; } = DayPhase.Evening;
         public float SecondsLeft { get; private set; }
         public bool SessionRunning { get; private set; }
-        public int OrderedCount => ordered.Count;
+        /// <summary>Pieces and barriers together.</summary>
+        public int OrderedCount => ordered.Count + BarriersOrdered;
+        public int BarriersOrdered { get; private set; }
         public IReadOnlyList<TrackPieceType> Ordered => ordered;
 
         /// <summary>Ends the evening. The caller has made sure that the track is one closed lap.</summary>
@@ -124,7 +126,7 @@ namespace TrackTycoon.Core.Day
         /// <summary>Puts a piece on the list for the next evening's truck. False when the truck is full.</summary>
         public bool Order(TrackPieceType type)
         {
-            if (ordered.Count >= tuning.TruckCapacity)
+            if (OrderedCount >= tuning.TruckCapacity)
             {
                 return false;
             }
@@ -133,22 +135,39 @@ namespace TrackTycoon.Core.Day
             return true;
         }
 
+        /// <summary>Puts a barrier on the same list.</summary>
+        public bool OrderBarrier()
+        {
+            if (OrderedCount >= tuning.TruckCapacity)
+            {
+                return false;
+            }
+
+            BarriersOrdered++;
+            return true;
+        }
+
         /// <summary>Hands over everything ordered so far and starts a new list.</summary>
-        public List<TrackPieceType> TakeDelivery()
+        public List<TrackPieceType> TakeDelivery() => TakeDelivery(out _);
+
+        public List<TrackPieceType> TakeDelivery(out int barriers)
         {
             var delivery = new List<TrackPieceType>(ordered);
+            barriers = BarriersOrdered;
+            BarriersOrdered = 0;
             ordered.Clear();
             return delivery;
         }
 
         /// <summary>Takes over what the host's cycle says. Only for a copy that follows the host and never ticks.</summary>
-        public void Mirror(int day, DayPhase phase, float secondsLeft, IEnumerable<TrackPieceType> orders)
+        public void Mirror(int day, DayPhase phase, float secondsLeft, IEnumerable<TrackPieceType> orders, int barriers = 0)
         {
             Day = day;
             Phase = phase;
             SecondsLeft = secondsLeft;
             ordered.Clear();
             ordered.AddRange(orders);
+            BarriersOrdered = barriers;
         }
 
         DayChange BeginEvening()

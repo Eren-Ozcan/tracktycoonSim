@@ -38,6 +38,27 @@ namespace TrackTycoon.Core.Building
         TooFar,
         /// <summary>It changed before the request reached the host, so the player asked for something else than they saw.</summary>
         Outdated,
+        /// <summary>A corner keeps its place for as long as a barrier is fitted to it.</summary>
+        BarrierOnIt,
+        NoCornerHere,
+        HasBarrier,
+        StackEmpty,
+        /// <summary>A broken kart stands on this part of the road.</summary>
+        KartOnIt,
+        KartBroken,
+        TankEmpty,
+        /// <summary>The kart is out on the lot; work is done in the garage.</summary>
+        KartNotHere,
+        ToolInUse,
+        /// <summary>This takes another tool than the one in the hands.</summary>
+        WrongTool,
+        /// <summary>The tank is full, or nothing is damaged.</summary>
+        NothingToDo,
+        AlreadyWorking,
+        /// <summary>First let go of the kart on the rope.</summary>
+        KartOnRope,
+        /// <summary>This parking place belongs to another kart.</summary>
+        NotItsPlace,
     }
 
     /// <summary>The cells that belong to the player's lot. Both corners are included.</summary>
@@ -69,6 +90,7 @@ namespace TrackTycoon.Core.Building
 
         readonly LotArea lot;
         readonly List<Piece> pieces = new List<Piece>();
+        readonly List<BarrierRecord> barriers = new List<BarrierRecord>();
 
         public TrackSite(LotArea lot)
         {
@@ -121,7 +143,17 @@ namespace TrackTycoon.Core.Building
         /// <summary>The piece this player carries, or -1.</summary>
         public int CarriedBy(int player) => pieces.FindIndex(piece => piece.Place == PiecePlace.Carried && piece.Carrier == player);
 
-        public bool SomeoneCarries => pieces.Any(piece => piece.Place == PiecePlace.Carried);
+        /// <summary>True while a piece or a barrier is in somebody's hands.</summary>
+        public bool SomeoneCarries => pieces.Any(piece => piece.Place == PiecePlace.Carried)
+            || barriers.Any(barrier => barrier.Place == BarrierPlace.Carried);
+
+        /// <summary>Tells whether a player holds something this site knows nothing of, such as a tool.</summary>
+        public Func<int, bool> HoldsOther { get; set; } = player => false;
+
+        /// <summary>Tells whether a broken kart stands on a cell. The road below it cannot change.</summary>
+        public Func<GridCell, bool> HasKart { get; set; } = cell => false;
+
+        public bool HandsAreFree(int player) => CarriedBy(player) < 0 && BarrierOf(player) < 0 && !HoldsOther(player);
 
         public TrackReport Validate()
         {
@@ -130,7 +162,7 @@ namespace TrackTycoon.Core.Building
 
         public BuildRefusal CanTake(int player, int piece)
         {
-            if (CarriedBy(player) >= 0)
+            if (!HandsAreFree(player))
             {
                 return BuildRefusal.HandsFull;
             }
@@ -139,6 +171,8 @@ namespace TrackTycoon.Core.Building
             {
                 case PiecePlace.Carried: return BuildRefusal.PieceInUse;
                 case PiecePlace.Fitted when IsLocked: return BuildRefusal.TrackLocked;
+                case PiecePlace.Fitted when BarrierAt(piece) >= 0: return BuildRefusal.BarrierOnIt;
+                case PiecePlace.Fitted when pieces[piece].Fitted.OccupiedCells().Any(HasKart): return BuildRefusal.KartOnIt;
                 default: return BuildRefusal.None;
             }
         }
@@ -178,6 +212,11 @@ namespace TrackTycoon.Core.Building
             if (pieces.Any(piece => piece.Place == PiecePlace.Fitted && piece.Fitted.OccupiedCells().Any(cells.Contains)))
             {
                 return BuildRefusal.Overlap;
+            }
+
+            if (cells.Any(HasKart))
+            {
+                return BuildRefusal.KartOnIt;
             }
 
             return pieces.Any(piece => piece.Place == PiecePlace.Loose && piece.LooseCells.Any(cells.Contains))
@@ -224,6 +263,137 @@ namespace TrackTycoon.Core.Building
             }
 
             return refusal;
+        }
+
+        public IReadOnlyList<BarrierRecord> Barriers => barriers;
+
+        /// <summary>The barrier this player carries, or -1.</summary>
+        public int BarrierOf(int player) => barriers.FindIndex(barrier => barrier.Place == BarrierPlace.Carried && barrier.Carrier == player);
+
+        /// <summary>The barrier fitted to this piece, or -1.</summary>
+        public int BarrierAt(int piece) => barriers.FindIndex(barrier => barrier.Place == BarrierPlace.Fitted && barrier.Corner == piece);
+
+        /// <summary>The fitted corner on this cell, or -1.</summary>
+        public int CornerAt(GridCell cell)
+        {
+            return pieces.FindIndex(piece => piece.Place == PiecePlace.Fitted && piece.Fitted.Shape.IsCorner && piece.Fitted.OccupiedCells().Contains(cell));
+        }
+
+        /// <summary>Puts a new barrier on the stack.</summary>
+        public void AddBarrier() => barriers.Add(new BarrierRecord { Place = BarrierPlace.Stacked });
+
+        public BuildRefusal CanTakeFromStack(int player)
+        {
+            if (!HandsAreFree(player))
+            {
+                return BuildRefusal.HandsFull;
+            }
+
+            return barriers.Any(barrier => barrier.Place == BarrierPlace.Stacked) ? BuildRefusal.None : BuildRefusal.StackEmpty;
+        }
+
+        public BuildRefusal TakeFromStack(int player)
+        {
+            BuildRefusal refusal = CanTakeFromStack(player);
+            if (refusal == BuildRefusal.None)
+            {
+                Carry(barriers.FindLastIndex(barrier => barrier.Place == BarrierPlace.Stacked), player);
+            }
+
+            return refusal;
+        }
+
+        /// <summary>Puts the barrier in the hands back on the stack, which may be done at any time.</summary>
+        public BuildRefusal PutOnStack(int player)
+        {
+            int carried = BarrierOf(player);
+            if (carried < 0)
+            {
+                return BuildRefusal.HandsEmpty;
+            }
+
+            barriers[carried] = new BarrierRecord { Place = BarrierPlace.Stacked };
+            return BuildRefusal.None;
+        }
+
+        /// <summary>A barrier counts as road, so it is fitted and taken off in the evening only.</summary>
+        public BuildRefusal CanFitBarrier(int player, GridCell cell)
+        {
+            if (BarrierOf(player) < 0)
+            {
+                return BuildRefusal.HandsEmpty;
+            }
+
+            if (IsLocked)
+            {
+                return BuildRefusal.TrackLocked;
+            }
+
+            int corner = CornerAt(cell);
+            if (corner < 0)
+            {
+                return BuildRefusal.NoCornerHere;
+            }
+
+            return BarrierAt(corner) < 0 ? BuildRefusal.None : BuildRefusal.HasBarrier;
+        }
+
+        /// <summary>Fits the carried barrier along the outside of the corner on this cell.</summary>
+        public BuildRefusal FitBarrier(int player, GridCell cell)
+        {
+            BuildRefusal refusal = CanFitBarrier(player, cell);
+            if (refusal == BuildRefusal.None)
+            {
+                barriers[BarrierOf(player)] = new BarrierRecord { Place = BarrierPlace.Fitted, Corner = CornerAt(cell) };
+            }
+
+            return refusal;
+        }
+
+        public BuildRefusal CanTakeOffBarrier(int player, int barrier)
+        {
+            if (barrier < 0 || barrier >= barriers.Count || barriers[barrier].Place != BarrierPlace.Fitted)
+            {
+                return BuildRefusal.Outdated;
+            }
+
+            if (!HandsAreFree(player))
+            {
+                return BuildRefusal.HandsFull;
+            }
+
+            return IsLocked ? BuildRefusal.TrackLocked : BuildRefusal.None;
+        }
+
+        public BuildRefusal TakeOffBarrier(int player, int barrier)
+        {
+            BuildRefusal refusal = CanTakeOffBarrier(player, barrier);
+            if (refusal == BuildRefusal.None)
+            {
+                Carry(barrier, player);
+            }
+
+            return refusal;
+        }
+
+        void Carry(int barrier, int player) => barriers[barrier] = new BarrierRecord { Place = BarrierPlace.Carried, Carrier = player };
+
+        /// <summary>Takes over the host's barriers. Only for a copy that follows the host.</summary>
+        public void MirrorBarriers(IEnumerable<BarrierRecord> hostBarriers)
+        {
+            barriers.Clear();
+            barriers.AddRange(hostBarriers);
+        }
+
+        /// <summary>
+        /// Where a barrier made for a corner to the right has to stand for this corner. A corner to the left is
+        /// one to the right for whoever comes the other way.
+        /// </summary>
+        public static PlacedTrackPiece BarrierPlacement(PlacedTrackPiece corner)
+        {
+            return corner.Type == TrackPieceType.CornerLeft
+                ? PlacedTrackPiece.JoinedTo(corner.Exit.Counterpart, TrackPieceType.CornerRight)
+                : corner;
         }
 
         /// <summary>Freezes the road so karts can drive on it. Needs one closed lap.</summary>

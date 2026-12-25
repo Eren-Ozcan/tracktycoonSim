@@ -211,6 +211,21 @@ namespace TrackTycoon.Tests
         }
 
         [Test]
+        public void RiderOfABrokenKart_GoesHomeUnhappy_TheOthersDriveOn()
+        {
+            service.Open(new TrackCharacter(0f, 1f));
+            ServeTwo();
+            service.StartSession();
+            Customer unlucky = service.In(CustomerState.Driving).Single(customer => customer.Kart == 1);
+            service.Strand(1);
+            service.Strand(1);
+            Assert.That(unlucky.State, Is.EqualTo(CustomerState.Leaving));
+            Assert.That((unlucky.Verdict.Value.IsHappy, unlucky.Verdict.Value.Complaint), Is.EqualTo((false, Complaint.BrokeDown)));
+            Assert.That(service.In(CustomerState.Driving).Count(), Is.EqualTo(1));
+            Assert.That((books.Today.TicketsSold, books.Today.Complaints(Complaint.BrokeDown)), Is.EqualTo((2, 1)), "The ticket stays paid.");
+        }
+
+        [Test]
         public void HeldTickets_CannotBeSpent_SoTheTillNeverGoesBelowZero()
         {
             service.Open(default);

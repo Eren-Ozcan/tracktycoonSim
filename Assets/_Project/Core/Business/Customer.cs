@@ -37,6 +37,8 @@ namespace TrackTycoon.Core.Business
         TooEasy,
         TooSlow,
         WaitedTooLong,
+        /// <summary>The kart broke down under them.</summary>
+        BrokeDown,
     }
 
     /// <summary>What a customer thinks when leaving.</summary>

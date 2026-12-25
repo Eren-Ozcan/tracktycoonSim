@@ -26,6 +26,7 @@ namespace TrackTycoon.Core.Karts
     /// Traffic rules for all karts on one track. Karts queue behind each other; on a straight a faster kart
     /// may go by on the left while the slower one moves right and eases off. A pass that is not finished
     /// when the straight ends is settled in favour of the kart that is ahead, so corners are taken in line.
+    /// A broken kart stands at the right edge of the road; everybody goes by on its left, one after another.
     /// </summary>
     public sealed class TrafficDirector
     {
@@ -34,6 +35,13 @@ namespace TrackTycoon.Core.Karts
         const float SettleDistance = 4f;
         const float MaxPassSeconds = 8f;
         const float SettlePace = 0.5f;
+        /// <summary>From here on a kart drives on the left of a standing one.</summary>
+        const float AvoidFrom = 12f;
+        /// <summary>Slowest approach to a standing kart. Faster than a stuck driver, so nobody waits behind it for ever.</summary>
+        const float CreepSpeed = 2f;
+        const float RestStep = 0.25f;
+        const float RestGap = 0.2f;
+        const int NotStanding = -1;
 
         struct Pass
         {
@@ -47,9 +55,12 @@ namespace TrackTycoon.Core.Karts
         readonly KartSpecs specs;
         readonly DriverTuning tuning;
         readonly List<Pass> passes = new List<Pass>();
+        readonly IReadOnlyList<LinePosition> standing;
 
-        public TrafficDirector(RacingLine line, KartSpecs specs, DriverTuning tuning)
+        /// <param name="standing">Broken karts at the edge of the road, or on their way there. Read again at every update.</param>
+        public TrafficDirector(RacingLine line, KartSpecs specs, DriverTuning tuning, IReadOnlyList<LinePosition> standing = null)
         {
+            this.standing = standing ?? Array.Empty<LinePosition>();
             this.line = line;
             this.specs = specs;
             this.tuning = tuning;
@@ -62,7 +73,12 @@ namespace TrackTycoon.Core.Karts
         {
             for (int i = 0; i < karts.Length; i++)
             {
-                orders[i] = new TrafficOrder { Lane = 0f, PaceFactor = 1f, SpeedLimit = QueueSpeed(karts, i) };
+                orders[i] = new TrafficOrder
+                {
+                    Lane = LaneAt(karts[i].Position.Distance),
+                    PaceFactor = 1f,
+                    SpeedLimit = MathF.Min(QueueSpeed(karts, karts[i].Position, i), StandingSpeed(karts[i].Position)),
+                };
             }
 
             for (int i = passes.Count - 1; i >= 0; i--)
@@ -84,14 +100,118 @@ namespace TrackTycoon.Core.Karts
             }
         }
 
+        /// <summary>A kart has left the race for good; the ones after it move up by one.</summary>
+        public void Leave(int kart)
+        {
+            Forget(kart);
+            for (int i = 0; i < passes.Count; i++)
+            {
+                Pass pass = passes[i];
+                pass.Passer -= pass.Passer > kart ? 1 : 0;
+                pass.Yielder -= pass.Yielder > kart ? 1 : 0;
+                passes[i] = pass;
+            }
+        }
+
         /// <summary>Forgets a kart's pass, for example when it has been put back on the road elsewhere.</summary>
         public void Forget(int kart)
         {
             passes.RemoveAll(pass => pass.Passer == kart || pass.Yielder == kart);
         }
 
+        /// <summary>The lane of a kart that is alone at this place: the middle, or the left beside a broken kart.</summary>
+        /// <param name="self">For a broken kart its own place in the list, because it need not avoid itself.</param>
+        public float LaneAt(float distance, int self = NotStanding)
+        {
+            for (int i = 0; i < standing.Count; i++)
+            {
+                float ahead = i == self ? float.MaxValue : line.Delta(distance, standing[i].Distance);
+                if (ahead > -specs.Length - tuning.FollowGap && ahead < AvoidFrom)
+                {
+                    return -tuning.LaneOffset;
+                }
+            }
+
+            return 0f;
+        }
+
+        /// <summary>
+        /// Where a kart that breaks down here comes to rest: the next place on a straight that no other broken
+        /// kart has taken. When there is none within reach, any free place at the edge will do.
+        /// </summary>
+        /// <param name="reach">How far it can still roll to find a straight.</param>
+        public float RestingPlace(float from, float reach = float.MaxValue, int self = NotStanding)
+        {
+            foreach (bool onStraight in new[] { true, false })
+            {
+                for (float ahead = 0f; ahead < line.Length && (!onStraight || ahead <= reach); ahead += RestStep)
+                {
+                    float distance = line.Wrap(from + ahead);
+                    if ((!onStraight || line.StraightAhead(distance - specs.Length * 0.5f) >= specs.Length) && IsFree(distance, self))
+                    {
+                        return distance;
+                    }
+                }
+            }
+
+            return line.Wrap(from);
+        }
+
+        bool IsFree(float distance, int self)
+        {
+            for (int i = 0; i < standing.Count; i++)
+            {
+                if (i != self && MathF.Abs(line.Delta(distance, standing[i].Distance)) < specs.Length + RestGap)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>How fast a broken kart may roll to its resting place without running into anybody.</summary>
+        public float LimpSpeed(TrafficState[] karts, LinePosition self, float wanted, float left)
+        {
+            float limit = MathF.Min(wanted, MathF.Sqrt(tuning.PlannedBraking * MathF.Max(0f, left)));
+            return MathF.Min(limit, QueueSpeed(karts, self, NotStanding));
+        }
+
+        /// <summary>Slows down for a broken kart until there is room to go by.</summary>
+        float StandingSpeed(LinePosition self)
+        {
+            float limit = float.MaxValue;
+            foreach (LinePosition broken in standing)
+            {
+                float ahead = line.Delta(self.Distance, broken.Distance);
+                if (ahead > 0f && ahead < AvoidFrom && MathF.Abs(self.Lateral - broken.Lateral) <= specs.Width + SideMargin)
+                {
+                    float room = MathF.Max(0f, ahead - specs.Length - tuning.FollowGap);
+                    limit = MathF.Min(limit, MathF.Max(CreepSpeed, MathF.Sqrt(2f * tuning.PlannedBraking * room)));
+                }
+            }
+
+            return limit;
+        }
+
+        /// <summary>Road ahead on which two karts fit side by side.</summary>
+        float WideRoadAhead(float distance)
+        {
+            float free = line.StraightAhead(distance);
+            foreach (LinePosition broken in standing)
+            {
+                float ahead = line.Delta(distance, broken.Distance);
+                if (ahead > -specs.Length - tuning.FollowGap)
+                {
+                    free = MathF.Min(free, MathF.Max(0f, ahead - AvoidFrom));
+                }
+            }
+
+            return free;
+        }
+
         /// <summary>The highest speed from which the kart can still stop behind whatever is in its lane.</summary>
-        float QueueSpeed(TrafficState[] karts, int self)
+        float QueueSpeed(TrafficState[] karts, LinePosition place, int self)
         {
             float limit = float.MaxValue;
             for (int other = 0; other < karts.Length; other++)
@@ -101,8 +221,8 @@ namespace TrackTycoon.Core.Karts
                     continue;
                 }
 
-                float ahead = line.Ahead(karts[self].Position.Distance, karts[other].Position.Distance);
-                float beside = MathF.Abs(karts[self].Position.Lateral - karts[other].Position.Lateral);
+                float ahead = line.Ahead(place.Distance, karts[other].Position.Distance);
+                float beside = MathF.Abs(place.Lateral - karts[other].Position.Lateral);
                 if (ahead > MathF.Min(LookAhead, line.Length * 0.5f) || beside > specs.Width + SideMargin)
                 {
                     continue;
@@ -131,7 +251,7 @@ namespace TrackTycoon.Core.Karts
                 return false;
             }
 
-            float straight = line.StraightAhead(karts[pass.Passer].Position.Distance);
+            float straight = WideRoadAhead(karts[pass.Passer].Position.Distance);
             pass.Settling |= straight < SettleDistance || pass.Seconds > MaxPassSeconds;
             if (pass.Settling && lead <= -clear)
             {
@@ -167,8 +287,8 @@ namespace TrackTycoon.Core.Karts
                 || IsPassing(leader)
                 || karts[passer].Pace <= karts[leader].Pace
                 || ahead - specs.Length > tuning.PassStartGap
-                || line.StraightAhead(karts[passer].Position.Distance) <= 0f
-                || line.StraightAhead(karts[leader].Position.Distance) < tuning.PassMinStraight)
+                || WideRoadAhead(karts[passer].Position.Distance) <= 0f
+                || WideRoadAhead(karts[leader].Position.Distance) < tuning.PassMinStraight)
             {
                 return;
             }

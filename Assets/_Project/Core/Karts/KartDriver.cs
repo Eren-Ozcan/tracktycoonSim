@@ -57,14 +57,15 @@ namespace TrackTycoon.Core.Karts
         float idleMark;
         float recoveryMark;
 
-        public KartDriver(RacingLine line, SpeedPlan plan, KartSpecs specs, DriverTuning tuning, float pace, float startDistance)
+        public KartDriver(RacingLine line, SpeedPlan plan, KartSpecs specs, DriverTuning tuning, float pace, float startDistance, float startLane = 0f)
         {
             this.line = line;
             this.plan = plan;
             this.specs = specs;
             this.tuning = tuning;
             Pace = pace;
-            Position = new LinePosition(line.Wrap(startDistance), 0f);
+            lane = startLane;
+            Position = new LinePosition(line.Wrap(startDistance), startLane);
         }
 
         public float Pace { get; }
@@ -117,11 +118,11 @@ namespace TrackTycoon.Core.Karts
         }
 
         /// <summary>The kart has been put back on the line. Distance lost or gained that way does not count.</summary>
-        public void OnRescued(float distance)
+        public void OnRescued(float distance, float newLane = 0f)
         {
-            Position = new LinePosition(line.Wrap(distance), 0f);
+            Position = new LinePosition(line.Wrap(distance), newLane);
             State = DriverState.Driving;
-            lane = 0f;
+            lane = newLane;
             stuckTime = offRoadTime = idleTime = reverseTime = 0f;
             reverseAttempts = 0;
             idleMark = recoveryMark = Travelled;
