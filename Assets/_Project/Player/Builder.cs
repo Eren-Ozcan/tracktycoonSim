@@ -20,12 +20,13 @@ namespace TrackTycoon.Player
         const float PreviewLift = 0.02f;
 
         [SerializeField] InputActionAsset inputActions;
-        [SerializeField] BuildSite site;
         [SerializeField] Transform eyes;
         [SerializeField] Transform hands;
         [SerializeField] Material allowedPreview;
         [SerializeField] Material refusedPreview;
 
+        BuildSite site;
+        LotPlayer owner;
         InputActionMap map;
         InputAction use;
         InputAction rotate;
@@ -35,8 +36,8 @@ namespace TrackTycoon.Player
         GameObject preview;
         MeshRenderer[] previewParts;
 
-        // One local player until co-op; the site already keeps carriers apart by this number.
-        public int PlayerNumber => 0;
+        /// <summary>The number the rules know this player by.</summary>
+        public int PlayerNumber => owner.Number;
 
         /// <summary>Clicks count only while the cursor is locked: a free one is on its way to another window.</summary>
         public bool NeedsLockedCursor { get; set; } = true;
@@ -57,6 +58,12 @@ namespace TrackTycoon.Player
 
         /// <summary>Whether the carried piece may be laid down in front of the player.</summary>
         public BuildRefusal PutDownRefusal { get; private set; }
+
+        internal void Enter(BuildSite lotSite, LotPlayer player)
+        {
+            site = lotSite;
+            owner = player;
+        }
 
         void OnEnable()
         {

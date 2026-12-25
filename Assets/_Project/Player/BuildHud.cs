@@ -14,13 +14,17 @@ namespace TrackTycoon.Player
     /// <summary>Tells the player what the hands can do right now. Texts move to localization in Step 8.</summary>
     public sealed class BuildHud : MonoBehaviour
     {
-        [SerializeField] Builder builder;
-        [SerializeField] KartRider rider;
         [SerializeField] Text hint;
+
+        Builder builder;
+        KartRider rider;
 
         void LateUpdate()
         {
-            string text = Describe();
+            LotPlayer player = LotPlayer.Local;
+            builder = player != null ? player.Builder : null;
+            rider = player != null ? player.Rider : null;
+            string text = player != null ? Describe() : string.Empty;
             if (hint.text != text)
             {
                 hint.text = text;

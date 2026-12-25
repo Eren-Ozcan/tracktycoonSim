@@ -10,6 +10,7 @@ using TrackTycoon.Gameplay.Building;
 using TrackTycoon.Gameplay.Business;
 using TrackTycoon.Gameplay.Day;
 using TrackTycoon.Gameplay.Karts;
+using TrackTycoon.Gameplay.Session;
 using TrackTycoon.Gameplay.Track;
 using TrackTycoon.Player;
 using UnityEditor.SceneManagement;
@@ -26,6 +27,8 @@ namespace TrackTycoon.Tests
         protected virtual string ScenePath => "Assets/_Project/Scenes/BuildLot.unity";
         protected const float EyeHeight = 1.65f;
 
+        const int FramesToOpen = 30;
+
         static readonly (TrackPieceType Type, GridCell Cell, int Turns)[] SmallestLap =
         {
             (TrackPieceType.StartLine, new GridCell(0, 2), 0),
@@ -39,6 +42,7 @@ namespace TrackTycoon.Tests
         protected readonly InputTestFixture input = new InputTestFixture();
         protected Keyboard keyboard;
         protected Mouse mouse;
+        protected LotSession session;
         protected Builder builder;
         protected BuildSite site;
         protected DayManager day;
@@ -51,9 +55,22 @@ namespace TrackTycoon.Tests
             input.Setup();
             keyboard = InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();
+            yield return LoadLot();
+        }
+
+        protected IEnumerator LoadLot()
+        {
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
-            builder = Object.FindFirstObjectByType<Builder>();
+            // The player comes in when the lot has opened as a room.
+            for (int i = 0; i < FramesToOpen && LotPlayer.Local == null; i++)
+            {
+                yield return null;
+            }
+
+            Assert.That(LotPlayer.Local != null, Is.True, "Nobody came onto the lot.");
+            session = Object.FindFirstObjectByType<LotSession>();
+            builder = LotPlayer.Local.Builder;
             site = builder.Site;
             day = site.GetComponent<DayManager>();
             business = day.Business;
@@ -65,10 +82,17 @@ namespace TrackTycoon.Tests
             builder.GetComponent<CharacterController>().enabled = false;
         }
 
-        [TearDown]
-        public void TearDown()
+        [UnityTearDown]
+        public IEnumerator TearDown()
         {
             Time.captureDeltaTime = 0f;
+            // The network outlives its scene, so the next test would find this one's room.
+            if (session != null)
+            {
+                session.Close();
+                yield return null;
+            }
+
             input.TearDown();
         }
 

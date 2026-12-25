@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64bbfbda9c0f5e6429b573d1cad5c920, type: 3}
+  m_Name: SessionSettings
+  m_EditorClassIdentifier: TrackTycoon.Gameplay::TrackTycoon.Gameplay.Session.SessionSettings
+  lotScene: BuildLot
+  maxPlayers: 4
+  port: 7777
+  networkPrefab: {fileID: 6863221913402532499, guid: 026d12e4fbe89564f9e69fc0572bebad, type: 3}

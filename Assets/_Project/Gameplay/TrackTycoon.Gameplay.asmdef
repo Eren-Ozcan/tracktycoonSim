@@ -2,6 +2,7 @@
     "name": "TrackTycoon.Gameplay",
     "rootNamespace": "TrackTycoon.Gameplay",
     "references": [
+        "Unity.Netcode.Runtime",
         "TrackTycoon.Core"
     ],
     "includePlatforms": [],

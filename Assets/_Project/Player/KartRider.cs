@@ -16,9 +16,9 @@ namespace TrackTycoon.Player
         const float StepOutDistance = 1.4f;
 
         [SerializeField] InputActionAsset inputActions;
-        [SerializeField] RideableKart kart;
         [SerializeField] Transform eyes;
 
+        RideableKart kart;
         FirstPersonController walker;
         Builder builder;
         CharacterController body;
@@ -40,6 +40,8 @@ namespace TrackTycoon.Player
             drive = map.FindAction("Drive", throwIfNotFound: true);
             exit = map.FindAction("Exit", throwIfNotFound: true);
         }
+
+        internal void Enter(RideableKart lotKart) => kart = lotKart;
 
         void OnDisable() => map?.Disable();
 
